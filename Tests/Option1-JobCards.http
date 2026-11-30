@@ -1,0 +1,161 @@
+### Option 1 - API test list (Visual Studio 2022 ".http" file, or copy into Postman)
+###
+### How to use:
+###  1. Run the app (https profile). Change @host if your port is different.
+###  2. Run the requests from the top, in order. Visual Studio keeps the cookie.
+###  3. After EVERY login, run "Get antiforgery token" again and update @csrf.
+###
+### Test accounts: sign in as the Owner you created with BootstrapOwner__Email / __Password.
+### Create a Mechanic and a Front Desk user in the app (Owner > User admin) first.
+
+@host = https://localhost:7020
+@csrf = PASTE-TOKEN-HERE
+@jobId = 1
+@rowVersion = PASTE-ROWVERSION-FROM-GET
+
+### 1. Antiforgery token (call before login and again after login)
+GET {{host}}/api/antiforgery-token
+
+### 2. Login as Owner  -> expect 200 and Roles: ["Owner"]
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{ "username": "owner@example.com", "password": "YourStrongPassword1!", "rememberMe": false }
+
+### 3. Who am I -> 200
+GET {{host}}/api/auth/me
+
+### 4. Register a customer (while signed out) -> 201, role Customer
+POST {{host}}/api/auth/register
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{ "fullName": "Test Customer", "email": "customer1@example.com", "phone": "0771234567", "password": "CustomerPass123!" }
+
+### 5. Wrong password -> 401
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{ "username": "owner@example.com", "password": "wrong", "rememberMe": false }
+
+### 6. Mechanics for the drop-down (Owner / Front desk) -> 200, copy a mechanic id
+GET {{host}}/api/job-cards/mechanics
+
+### 7. Create a job card -> 201 (Location header has the id)
+POST {{host}}/api/job-cards
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{
+  "vehicleNo": "cab-1234",
+  "customerName": "Test Customer",
+  "complaint": "Brake noise when stopping",
+  "mechanicId": "PASTE-MECHANIC-ID",
+  "status": "Pending",
+  "tasks":  [ { "description": "Inspect brake pads" } ],
+  "parts":  [ { "partName": "Front brake pads", "quantity": 1, "unitPrice": 8500 } ],
+  "labour": [ { "description": "Brake service", "hours": 1.5, "rate": 2000 } ]
+}
+
+### 8. Create with missing vehicle number -> 400
+POST {{host}}/api/job-cards
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{ "vehicleNo": "", "customerName": "x", "complaint": "x" }
+
+### 9. Get one job card -> 200 (copy "rowVersion")
+GET {{host}}/api/job-cards/{{jobId}}
+
+### 10. Update with the rowVersion -> 200
+PUT {{host}}/api/job-cards/{{jobId}}
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{
+  "vehicleNo": "CAB-1234", "customerName": "Test Customer", "complaint": "Brake noise and vibration",
+  "status": "In Progress", "rowVersion": "{{rowVersion}}",
+  "tasks":  [ { "description": "Inspect brake pads", "isDone": true } ],
+  "parts":  [ { "partName": "Front brake pads", "quantity": 1, "unitPrice": 8500 } ],
+  "labour": [ { "description": "Brake service", "hours": 1.5, "rate": 2000 } ]
+}
+
+### 11. Update again with the OLD rowVersion -> 409 (concurrency control)
+PUT {{host}}/api/job-cards/{{jobId}}
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{ "vehicleNo": "CAB-1234", "customerName": "Test Customer", "complaint": "Old copy", "status": "In Progress", "rowVersion": "{{rowVersion}}" }
+
+### 12. Is the part in stock? -> 200 {isAvailable}
+GET {{host}}/api/job-cards/parts/availability?partName=Front brake pads&quantity=1
+
+### 13. Add / remove lines -> 200
+POST {{host}}/api/job-cards/{{jobId}}/parts
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{ "partName": "Oil filter", "quantity": 1, "unitPrice": 1500 }
+
+###
+POST {{host}}/api/job-cards/{{jobId}}/tasks
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{ "description": "Road test" }
+
+###
+DELETE {{host}}/api/job-cards/{{jobId}}/parts/999
+X-CSRF-TOKEN: {{csrf}}
+
+### 14. Assign mechanic -> 200;  a customer's id -> 400 (not a mechanic)
+PUT {{host}}/api/job-cards/{{jobId}}/mechanic
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{ "mechanicId": "PASTE-MECHANIC-ID" }
+
+### 15. Search with paging and filters -> 200
+GET {{host}}/api/job-cards?vehicleNo=CAB&status=In Progress&from=2026-11-01&to=2026-12-31&page=1&pageSize=10
+
+### 16. Job board -> 200
+GET {{host}}/api/job-cards/board
+
+### 17. Complete the job (check stock, deduct, Completed, invoice) -> 200 with invoiceNo
+###     Not enough stock -> 422.  Already completed -> 409.
+POST {{host}}/api/job-cards/{{jobId}}/complete
+X-CSRF-TOKEN: {{csrf}}
+
+### 18. Edit a completed job card -> 409 (locked)
+PUT {{host}}/api/job-cards/{{jobId}}
+Content-Type: application/json
+X-CSRF-TOKEN: {{csrf}}
+
+{ "vehicleNo": "CAB-1234", "customerName": "Test Customer", "complaint": "x", "status": "In Progress", "rowVersion": "{{rowVersion}}" }
+
+### 19. Status history (who changed what, when) -> 200
+GET {{host}}/api/job-cards/{{jobId}}/history
+
+### 20. Role checks
+###   Signed out                                 -> 401 on every /api/job-cards request
+###   Customer account  -> GET /api/job-cards    -> 403
+###   Mechanic          -> POST /api/job-cards   -> 403
+###   Mechanic          -> GET a job NOT assigned to them -> 404
+###   Mechanic          -> PUT /{id}/status {"status":"Completed"} -> 403
+
+### 21. Time tracking (sign in as the ASSIGNED mechanic)
+POST {{host}}/api/job-cards/{{jobId}}/time/start
+X-CSRF-TOKEN: {{csrf}}
+
+###  second start while one is running -> 409
+POST {{host}}/api/job-cards/{{jobId}}/time/start
+X-CSRF-TOKEN: {{csrf}}
+
+###
+POST {{host}}/api/job-cards/{{jobId}}/time/stop
+X-CSRF-TOKEN: {{csrf}}
+
+###
+GET {{host}}/api/job-cards/{{jobId}}/time

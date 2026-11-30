@@ -19,6 +19,9 @@ public static partial class AutoTrackDatabaseInitializer
         foreach (var batch in GoBatchRegex().Split(script).Where(batch => !string.IsNullOrWhiteSpace(batch)))
             await db.Database.ExecuteSqlRawAsync(batch);
 
+        // Option 1: job card tables, triggers, procedures, views and security (re-runnable)
+        await DatabaseScriptRunner.RunAsync(db, environment.ContentRootPath, environment.IsDevelopment());
+
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         foreach (var role in Roles)
         {

@@ -1,5 +1,6 @@
 using AutoTrack.Data;
 using AutoTrack.Middleware;
+using AutoTrack.Services;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
@@ -77,6 +78,10 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 builder.Services.AddAuthorization();
+
+// Option 1: job cards (Dapper repository + business-rule service)
+builder.Services.AddScoped<JobCardRepository>();
+builder.Services.AddScoped<IJobCardService, JobCardService>();
 
 var app = builder.Build();
 
