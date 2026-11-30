@@ -19,7 +19,7 @@ public class AutoTrackDbContext(DbContextOptions<AutoTrackDbContext> options)
     {
         base.OnModelCreating(builder);
 
-        builder.Entity<AutoTrackUser>().ToTable("USER_ACCOUNT");
+        builder.Entity<AutoTrackUser>().ToTable("USER_ACCOUNT", table => table.HasTrigger("TR_USER_ACCOUNT_AUDIT"));
         builder.Entity<CustomerVehicle>(entity =>
         {
             entity.ToTable("CUSTOMER_VEHICLE");
@@ -53,7 +53,12 @@ public class AutoTrackDbContext(DbContextOptions<AutoTrackDbContext> options)
         });
         builder.Entity<ServiceJobRecord>(entity =>
         {
-            entity.ToTable("JOB_CARD");
+            entity.ToTable("JOB_CARD", table =>
+            {
+                table.HasTrigger("TR_JOB_CARD_AUDIT");
+                table.HasTrigger("trg_BlockCompletionWithoutParts");
+                table.HasTrigger("trg_JobCardStatusHistory");
+            });
             entity.HasKey(job => job.Id);
             entity.HasIndex(job => job.JobNo).IsUnique();
             entity.HasIndex(job => new { job.CustomerId, job.VehicleNo, job.DateOpened });
@@ -71,16 +76,17 @@ public class AutoTrackDbContext(DbContextOptions<AutoTrackDbContext> options)
         });
         builder.Entity<InvoiceRecord>(entity =>
         {
-            entity.ToTable("INVOICE");
+            entity.ToTable("INVOICE", table => table.HasTrigger("TR_INVOICE_AUDIT"));
             entity.HasKey(invoice => invoice.Id);
             entity.HasIndex(invoice => invoice.InvoiceNo).IsUnique();
             entity.Property(invoice => invoice.InvoiceNo).HasMaxLength(30).IsRequired();
             entity.Property(invoice => invoice.TotalAmount).HasPrecision(18, 2);
+            entity.Property(invoice => invoice.PaidAmount).HasPrecision(18, 2);
             entity.Property(invoice => invoice.CustomerId).HasMaxLength(450);
         });
         builder.Entity<PaymentRecord>(entity =>
         {
-            entity.ToTable("PAYMENT");
+            entity.ToTable("PAYMENT", table => table.HasTrigger("TR_PAYMENT_AUDIT"));
             entity.HasKey(payment => payment.Id);
             entity.Property(payment => payment.Amount).HasPrecision(18, 2);
             entity.Property(payment => payment.Method).HasMaxLength(40).IsRequired();
@@ -91,7 +97,7 @@ public class AutoTrackDbContext(DbContextOptions<AutoTrackDbContext> options)
         });
         builder.Entity<StockRecord>(entity =>
         {
-            entity.ToTable("STOCK");
+            entity.ToTable("STOCK", table => table.HasTrigger("TR_STOCK_AUDIT"));
             entity.HasKey(stock => stock.Id);
             entity.Property(stock => stock.PartName).HasMaxLength(120).IsRequired();
             entity.Property(stock => stock.Quantity).HasPrecision(18, 2);
