@@ -1,22 +1,22 @@
 /* =========================================================
-   D Tech Motors - AutoTrack  |  Dark UI theme
-   Official colour palette (use these variables everywhere)
+   D Tech Motors - AutoTrack  |  Calm light UI theme
    ========================================================= */
 :root {
     /* Brand */
-    --dt-red: #E50914;          /* main buttons, highlights */
-    --dt-red-dark: #7A0E0E;     /* hover effects, accents */
-    --dt-black: #0A0A0A;        /* main background */
-    --dt-gray-900: #1E1E1E;     /* cards, sidebars */
-    --dt-gray-700: #3A3A3A;     /* borders, secondary buttons */
-    --dt-gray-400: #A0A0A0;     /* secondary text */
-    --dt-white: #FFFFFF;        /* main text */
+    --dt-red: #2563EB;
+    --dt-red-dark: #1F3A5F;
+    --dt-accent: #F59E0B;
+    --dt-black: #F4F6F9;
+    --dt-gray-900: #FFFFFF;
+    --dt-gray-700: #DFE5EC;
+    --dt-gray-400: #64748B;
+    --dt-white: #1F2933;
 
     /* Status colours */
-    --dt-success: #22C55E;
-    --dt-warning: #FACC15;
-    --dt-info: #3B82F6;
-    --dt-error: #EF4444;
+    --dt-success: #16A34A;
+    --dt-warning: #F59E0B;
+    --dt-info: #0EA5E9;
+    --dt-error: #DC2626;
 
     --dt-radius: 14px;
     --dt-font-head: 'Exo 2', 'Segoe UI', sans-serif;
@@ -36,7 +36,7 @@
     --bs-danger: var(--dt-error);
 }
 
-[data-bs-theme="dark"] {
+[data-bs-theme="light"] {
     --bs-body-bg: var(--dt-black);
     --bs-body-color: var(--dt-white);
     --bs-border-color: var(--dt-gray-700);
@@ -363,3 +363,217 @@ h1, h2, h3, h4, h5, h6, .dt-display, .dt-h1, .dt-h2 { font-family: var(--dt-font
     .att-sheet-table tbody tr.att-row-late { background-color: #fff8db !important; }
     .att-sheet-table tbody tr.att-row-ot { background-color: #e7f1ff !important; }
 }
+
+/* ---------- Calm light theme overrides ---------- */
+body.dt-body {
+    background:
+        radial-gradient(900px 480px at 92% -10%, rgba(37, 99, 235, .055), transparent 62%),
+        linear-gradient(180deg, #F7F9FC 0%, #F4F6F9 100%);
+    color: var(--dt-white);
+}
+
+.dt-nav-wrap {
+    background: #1F3A5F;
+    border-bottom: 1px solid rgba(255, 255, 255, .12);
+    box-shadow: 0 6px 22px rgba(31, 58, 95, .16);
+}
+
+.dt-brand,
+.dt-brand:hover,
+.dt-brand-name { color: #FFFFFF; }
+.dt-brand-text small,
+.dt-nav-link { color: #E8EEF6 !important; }
+.dt-nav-link:hover,
+.dt-nav-link.active { color: #F59E0B !important; }
+.dt-nav-link.active::after { background: #F59E0B; }
+.dt-brand-icon { filter: none; }
+
+.navbar-toggler { color: #FFFFFF; border-color: rgba(255, 255, 255, .28); }
+.navbar-toggler i { color: #FFFFFF !important; }
+
+.dt-user-btn {
+    background: rgba(255, 255, 255, .10);
+    border-color: rgba(255, 255, 255, .18);
+    color: #FFFFFF;
+}
+.dt-user-btn:hover,
+.dt-user-btn:focus,
+.dt-user-btn.show {
+    background: rgba(255, 255, 255, .18);
+    color: #FFFFFF;
+}
+
+.dt-dropdown {
+    --bs-dropdown-bg: #fff;
+    --bs-dropdown-border-color: var(--dt-gray-700);
+    --bs-dropdown-link-hover-bg: #F3F7F9;
+    --bs-dropdown-link-color: #243447;
+    --bs-dropdown-link-hover-color: #243447;
+    --bs-dropdown-header-color: var(--dt-gray-400);
+    box-shadow: 0 16px 40px rgba(41, 67, 91, .12);
+}
+
+.dt-main {
+    background: transparent;
+    min-height: calc(100vh - 160px);
+    padding-top: 2.25rem !important;
+    padding-bottom: 3rem !important;
+}
+.dt-navbar { padding: .45rem 0; }
+.dt-nav-link { padding-left: .58rem !important; padding-right: .58rem !important; font-size: .88rem; }
+.dt-user-btn { padding: .35rem .75rem; }
+.dt-page-head {
+    min-height: 68px;
+    padding: 1.1rem 1.25rem;
+    margin: -.25rem 0 1.25rem;
+    background: #FFFFFF;
+    border: 1px solid var(--dt-gray-700);
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(31, 58, 95, .055);
+}
+.dt-footer {
+    background: rgba(255, 255, 255, .75);
+    border-top: 1px solid var(--dt-gray-700);
+}
+
+.dt-card,
+.dt-board-col,
+.dt-job,
+.dt-quick,
+.rp-stat,
+.rp-eq-box,
+.rp-nav-link,
+.att-clock-box,
+.modal-content {
+    background: #fff;
+    border-color: var(--dt-gray-700);
+    box-shadow: 0 10px 30px rgba(41, 67, 91, .06);
+}
+
+.dt-card { box-shadow: 0 12px 34px rgba(41, 67, 91, .07); }
+.dt-toolbar { background: #fff; }
+
+.dt-job:hover,
+.dt-quick:hover,
+.rp-hub-card:hover { box-shadow: 0 14px 32px rgba(41, 67, 91, .11); }
+
+.dt-board-col { background: #F8FBFC; }
+.dt-job-no,
+.att-btn:disabled,
+.rp-rank { background: #F3F7F9; color: var(--dt-gray-400); }
+.dt-job-foot { color: #53657A; }
+.dt-job-foot strong,
+.dt-summary-total dt,
+.rp-breakdown .is-total dt { color: #243447; }
+
+.text-white,
+.text-light { color: var(--dt-white) !important; }
+.badge.text-white,
+.btn.text-white,
+.att-btn.text-white,
+.rp-status.text-white { color: #fff !important; }
+
+.text-secondary-dt { color: var(--dt-gray-400) !important; }
+.text-secondary { color: var(--dt-gray-400) !important; }
+
+.form-label { color: #53657A; }
+.form-control,
+.form-select,
+.input-group-text {
+    background: #fff;
+    border-color: #D4DFE7;
+    color: #243447;
+}
+.form-control:focus,
+.form-select:focus {
+    background: #fff;
+    color: #243447;
+    border-color: var(--dt-red);
+    box-shadow: 0 0 0 .2rem rgba(216, 95, 106, .14);
+}
+.form-control::placeholder { color: #94A3B3; }
+.form-control[type="date"] { color-scheme: light; }
+.input-group-text { color: #7A8A9C; }
+
+.dt-table,
+.table,
+.table-dark,
+.table-dark.table-hover {
+    --bs-table-bg: #fff;
+    --bs-table-color: #243447;
+    --bs-table-border-color: #E3EAF0;
+    --bs-table-hover-bg: #F7FAFC;
+    --bs-table-hover-color: #243447;
+    color: #243447;
+}
+.table-dark { background: #fff; }
+.dt-table thead th,
+.table thead th {
+    color: #718198;
+    border-bottom-color: #DDE6EC;
+}
+
+.bg-dark {
+    background: #F8FBFC !important;
+}
+.border-secondary { border-color: #DDE6EC !important; }
+
+.btn-outline-dt {
+    --bs-btn-color: #53657A;
+    --bs-btn-border-color: #C9D6DF;
+    --bs-btn-hover-bg: #F0F5F7;
+    --bs-btn-hover-border-color: #AABCC8;
+    --bs-btn-hover-color: #243447;
+    --bs-btn-active-bg: #EAF1F4;
+    --bs-btn-active-border-color: #AABCC8;
+    --bs-btn-active-color: #243447;
+    color: #53657A;
+    border-color: #C9D6DF;
+}
+
+.btn-icon-danger { color: #8292A3; }
+.btn-icon-danger:hover { color: #fff; }
+
+.dt-alert { background: #fff; }
+.alert-success.dt-alert { color: #277A4B; background: #F3FBF6; }
+.alert-danger.dt-alert { color: #A33D48; background: #FFF5F5; }
+
+.dt-auth-hero {
+    background:
+        radial-gradient(600px 400px at 80% 20%, rgba(216, 95, 106, .12), transparent 65%),
+        linear-gradient(135deg, #F9FBFC 0%, #EDF4F6 100%);
+    border-right: 1px solid var(--dt-gray-700);
+}
+.dt-auth-hero::after { opacity: .18; }
+.dt-auth-panel { background: #FBFDFE; }
+.dt-demo {
+    background: #F8FBFC;
+    border-color: #D4DFE7;
+}
+.dt-demo code { color: var(--dt-red-dark); }
+.dt-demo .table td { color: #53657A; }
+
+.dt-hero-glow { background: radial-gradient(closest-side, rgba(216, 95, 106, .10), transparent); }
+.dt-hero-gear { opacity: .72; filter: none; }
+.dt-features { background: #fff; box-shadow: 0 12px 34px rgba(41, 67, 91, .07); }
+.dt-cta {
+    background: linear-gradient(120deg, #FFF4F5 0%, #FFFFFF 70%);
+    box-shadow: 0 12px 34px rgba(41, 67, 91, .07);
+}
+.dt-tagline { color: #53657A; }
+
+.rp-nav-link { color: #718198; background: #fff; }
+.rp-nav-link:hover { color: #243447; }
+.rp-stat-icon { background: #F7FAFC; }
+.rp-status { color: #243447; }
+.rp-table tbody tr:hover { background: #F7FAFC; }
+.rp-table tfoot td,
+.rp-table tfoot th { color: #243447; }
+.rp-breakdown dt { color: #718198; }
+.rp-chip { color: #53657A; }
+
+.att-clock-box {
+    background: radial-gradient(circle at center, rgba(216, 95, 106, .08), #fff 70%);
+}
+.att-clock-time { color: #243447; }
+.att-sheet-table tbody tr.att-row-off { background: #F7F9FA; }

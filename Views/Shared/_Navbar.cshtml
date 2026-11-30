@@ -39,38 +39,31 @@
 
                         @if (role == "FrontDesk" || role == "Owner")
                         {
-
-                             <li class="nav-item">
-                                 <a class="nav-link dt-nav-link @(area == "FrontDesk" && controller == "Quotations" ? "active" : "")" asp-area="FrontDesk" asp-controller="Quotations" asp-action="Index">Quotations</a>
+                             <li class="nav-item dropdown">
+                                 <a class="nav-link dt-nav-link dropdown-toggle @(area == "FrontDesk" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                     Operations
+                                 </a>
+                                 <ul class="dropdown-menu dt-dropdown">
+                                     <li><a class="dropdown-item" asp-area="FrontDesk" asp-controller="Quotations" asp-action="Index"><i class="bi bi-file-earmark-text me-2"></i>Quotations</a></li>
+                                     <li><a class="dropdown-item" asp-area="FrontDesk" asp-controller="JobCards" asp-action="Board"><i class="bi bi-clipboard-check me-2"></i>Job cards</a></li>
+                                     <li><a class="dropdown-item" asp-area="FrontDesk" asp-controller="Invoices" asp-action="Index"><i class="bi bi-receipt me-2"></i>Invoices</a></li>
+                                     <li><a class="dropdown-item" asp-area="FrontDesk" asp-controller="Appointments" asp-action="Index"><i class="bi bi-calendar-check me-2"></i>Appointments</a></li>
+                                     <li><a class="dropdown-item" asp-area="FrontDesk" asp-controller="Customers" asp-action="Index"><i class="bi bi-person-vcard me-2"></i>Customers</a></li>
+                                     <li><a class="dropdown-item" asp-area="FrontDesk" asp-controller="Vehicles" asp-action="Index"><i class="bi bi-car-front me-2"></i>Vehicles</a></li>
+                                     <li><a class="dropdown-item" asp-area="" asp-controller="ServiceHistory" asp-action="Index"><i class="bi bi-clock-history me-2"></i>Service history</a></li>
+                                 </ul>
                              </li>
 
-                             <li class="nav-item">
-                                 <a class="nav-link dt-nav-link @(area == "FrontDesk" && controller == "JobCards" ? "active" : "")" asp-area="FrontDesk" asp-controller="JobCards" asp-action="Board">Job cards</a>
+                             <li class="nav-item dropdown">
+                                 <a class="nav-link dt-nav-link dropdown-toggle @((area == "FrontDesk" && controller == "Suppliers") || controller == "Parts" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                     Inventory
+                                 </a>
+                                 <ul class="dropdown-menu dt-dropdown">
+                                     <li><a class="dropdown-item" asp-area="" asp-controller="Parts" asp-action="Index"><i class="bi bi-box-seam me-2"></i>Parts inventory</a></li>
+                                     <li><a class="dropdown-item" asp-area="FrontDesk" asp-controller="Suppliers" asp-action="Index"><i class="bi bi-truck me-2"></i>Suppliers</a></li>
+                                     <li><a class="dropdown-item" asp-area="" asp-controller="Parts" asp-action="LowStock"><i class="bi bi-exclamation-triangle me-2"></i>Low stock</a></li>
+                                 </ul>
                              </li>
-
-                             <li class="nav-item">
-                                 <a class="nav-link dt-nav-link @(area == "FrontDesk" && controller == "Invoices" ? "active" : "")" asp-area="FrontDesk" asp-controller="Invoices" asp-action="Index">Invoices</a>
-                             </li>
-
-                             <li class="nav-item">
-                                 <a class="nav-link dt-nav-link @(area == "FrontDesk" && controller == "Suppliers" ? "active" : "")" asp-area="FrontDesk" asp-controller="Suppliers" asp-action="Index">Suppliers</a>
-                             </li>
-
-                             <li class="nav-item">
-                                 <a class="nav-link dt-nav-link @(area == "FrontDesk" && controller == "Customers" ? "active" : "")" asp-area="FrontDesk" asp-controller="Customers" asp-action="Index">Customers</a>
-                             </li>
-
-                             <li class="nav-item">
-                                 <a class="nav-link dt-nav-link @(area == "FrontDesk" && controller == "Vehicles" ? "active" : "")" asp-area="FrontDesk" asp-controller="Vehicles" asp-action="Index">Vehicles</a>
-                             </li>
-
-                             <li class="nav-item">
-                                 <a class="nav-link dt-nav-link @(area == "FrontDesk" && controller == "Appointments" ? "active" : "")" asp-area="FrontDesk" asp-controller="Appointments" asp-action="Index">Appointments</a>
-                             </li>
-
-                              <li class="nav-item">
-                                  <a class="nav-link dt-nav-link @(controller == "ServiceHistory" ? "active" : "")" asp-area="" asp-controller="ServiceHistory" asp-action="Index">Service history</a>
-                              </li>
 
                               <li class="nav-item dropdown">
                                   <a class="nav-link dt-nav-link dropdown-toggle @(controller == "Employees" || controller == "Attendance" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -115,6 +108,9 @@
                         {
                             <li class="nav-item">
                                 <a class="nav-link dt-nav-link @(controller == "UserAdmin" ? "active" : "")" asp-area="" asp-controller="UserAdmin" asp-action="Index">User admin</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link dt-nav-link @(controller == "Reports" ? "active" : "")" asp-area="" asp-controller="Reports" asp-action="Dashboard">Reports</a>
                             </li>
                         }
 
