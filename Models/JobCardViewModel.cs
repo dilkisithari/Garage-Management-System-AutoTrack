@@ -40,6 +40,9 @@ public class JobCardViewModel
     [StringLength(500)]
     public string? Notes { get; set; }
 
+    /// <summary>Row version from the API; send it back on save so two editors cannot overwrite each other.</summary>
+    public string? RowVersion { get; set; }
+
     public List<JobTaskItem> Tasks { get; set; } = new();
     public List<JobPartItem> Parts { get; set; } = new();
     public List<JobLabourItem> Labour { get; set; } = new();
