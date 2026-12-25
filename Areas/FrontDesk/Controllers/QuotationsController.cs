@@ -1,180 +1,166 @@
-using AutoTrack.Models;
-using Microsoft.AspNetCore.Authorization;
+using System.ComponentModel.DataAnnotations;
+using AutoTrack.Auth;
+using AutoTrack.Data;
+using AutoTrack.Models.Quotation;
+using AutoTrack.Services;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Data.SqlClient;
 
 namespace AutoTrack.Areas.FrontDesk.Controllers;
 
 [Area("FrontDesk")]
-[Authorize(Roles = "FrontDesk,Owner")]
-public class QuotationsController : Controller
+[AutoValidateAntiforgeryToken]
+public class QuotationsController(AutoTrackDbContext db) : Controller
 {
-    // List / Dashboard
-    public IActionResult Index(string? status, string? search)
-    {
-        var quotes = MockQuotationData.All();
+    private readonly QuotationService service = new(db);
 
-        if (!string.IsNullOrWhiteSpace(status))
-            quotes = quotes.Where(q => q.Status.Equals(status, StringComparison.OrdinalIgnoreCase)).ToList();
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var s = search.Trim().ToLower();
-            quotes = quotes.Where(q =>
-                q.QuoteNo.ToLower().Contains(s) ||
-                q.VehicleNo.ToLower().Contains(s) ||
-                q.CustomerName.ToLower().Contains(s)).ToList();
-        }
-
-        ViewBag.SelectedStatus = status ?? "";
-        ViewBag.Search = search ?? "";
-        ViewBag.PendingOwnerCount = MockQuotationData.All().Count(q => q.Status == "Pending Owner Approval");
-
-        return View(quotes);
-    }
-
-    // Create quote
     [HttpGet]
-    public IActionResult Create()
+    [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
+    public Task<IActionResult> Index(QuotationSearch filter) => ListAsync(filter);
+
+    [HttpGet("/Quotation")]
+    [AuthorizeRoles(AppRoles.Customer)]
+    public Task<IActionResult> CustomerIndex(QuotationSearch filter) => ListAsync(filter);
+
+    [HttpGet]
+    [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
+    public Task<IActionResult> Details(int id) => DetailsAsync(id);
+
+    [HttpGet("/Quotation/Respond/{id:int}")]
+    [AuthorizeRoles(AppRoles.Customer)]
+    public Task<IActionResult> Respond(int id) => DetailsAsync(id);
+
+    [HttpGet]
+    [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
+    public Task<IActionResult> Create() => FormAsync(new QuotationSaveRequest());
+
+    [HttpGet]
+    [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
+    public async Task<IActionResult> Edit(int id)
     {
-        var quote = new QuotationViewModel
+        var quote = await service.GetAsync(id, User);
+        if (quote == null) return NotFound();
+        if (quote.Status != "Draft") return RedirectToAction(nameof(Details), new { id });
+
+        var request = new QuotationSaveRequest
         {
-            Parts = { new QuotationPartItem() },
-            Labour = { new QuotationLabourItem() }
+            CustomerId = quote.CustomerId,
+            VehicleId = quote.VehicleId,
+            CustomerRequest = quote.CustomerRequest,
+            Mileage = quote.Mileage,
+            Notes = quote.Notes,
+            ExpiryDate = quote.ExpiryDate,
+            DiscountPercent = quote.DiscountPercent,
+            IncludeVat = quote.IncludeVat,
+            RowVersion = quote.RowVersion,
+            Items = quote.Items.Select(line => new QuotationLineInput
+            {
+                ItemType = line.ItemType,
+                Description = line.Description,
+                Quantity = line.Quantity,
+                UnitPrice = line.UnitPrice
+            }).ToList()
         };
-        return View("Form", quote);
+        return await FormAsync(request, id, quote.QuoteNo);
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
-    public IActionResult Create(QuotationViewModel model) => SaveQuote(model);
+    [HttpPost]
+    [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
+    public Task<IActionResult> Create(QuotationSaveRequest request) => SaveAsync(null, request);
 
-    // Edit quote
-    [HttpGet]
-    public IActionResult Edit(int id)
+    [HttpPost]
+    [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
+    public Task<IActionResult> Edit(int id, QuotationSaveRequest request) => SaveAsync(id, request);
+
+    [HttpPost]
+    [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
+    public async Task<IActionResult> SendToCustomer(int id)
     {
-        var quote = MockQuotationData.Get(id);
-        if (quote == null) return NotFound();
-
-        if (quote.Status == "Converted")
+        try
         {
-            TempData["Error"] = "Converted quotations cannot be modified.";
-            return RedirectToAction(nameof(Details), new { id });
+            await service.SendAsync(id);
+            TempData["Success"] = "The quotation is now available to the customer.";
+        }
+        catch (SqlException error) when (error.Number == 51001) { return NotFound(); }
+        catch (SqlException error) when (error.Number == 51002) { TempData["Error"] = error.Message; }
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost("/Quotation/Accept/{id:int}")]
+    [AuthorizeRoles(AppRoles.Customer)]
+    public Task<IActionResult> Accept(int id) => DecideAsync(id, true);
+
+    [HttpPost("/Quotation/Reject/{id:int}")]
+    [AuthorizeRoles(AppRoles.Customer)]
+    public Task<IActionResult> Reject(int id) => DecideAsync(id, false);
+
+    private async Task<IActionResult> ListAsync(QuotationSearch filter)
+    {
+        if (!ModelState.IsValid) return BadRequest();
+        ViewBag.SelectedStatus = filter.Status ?? "";
+        ViewBag.Search = filter.Search ?? "";
+        return View("Index", await service.ListAsync(filter, User));
+    }
+
+    private async Task<IActionResult> DetailsAsync(int id)
+    {
+        var quote = await service.GetAsync(id, User);
+        return quote == null ? NotFound() : View("Details", quote);
+    }
+
+    private async Task<IActionResult> FormAsync(QuotationSaveRequest request, int? id = null, string? quoteNo = null)
+    {
+        ViewBag.Id = id;
+        ViewBag.QuoteNo = quoteNo;
+        ViewBag.Customers = await service.CustomersAsync();
+        ViewBag.Vehicles = string.IsNullOrWhiteSpace(request.CustomerId)
+            ? new List<QuotationVehicle>()
+            : await service.VehiclesAsync(request.CustomerId);
+        return View("Form", request);
+    }
+
+    private async Task<IActionResult> SaveAsync(int? id, QuotationSaveRequest request)
+    {
+        if (ModelState.IsValid)
+        {
+            try
+            {
+                var saved = await service.SaveAsync(id, request);
+                TempData["Success"] = "Draft saved.";
+                return RedirectToAction(nameof(Details), new { id = saved.Id });
+            }
+            catch (ValidationException error) { ModelState.AddModelError("", error.Message); }
+            catch (SqlException error) when (error.Number == 51001) { return NotFound(); }
+            catch (SqlException error) when (error.Number is >= 51002 and <= 51005)
+            {
+                ModelState.AddModelError("", error.Message);
+            }
+            catch (SqlException error) when (error.Number is 2601 or 2627 or 8115)
+            {
+                ModelState.AddModelError("", error.Number == 8115
+                    ? "The quotation total exceeds the supported amount."
+                    : "Check for duplicate parts or quotation numbers.");
+            }
         }
 
-        return View("Form", quote);
+        var quote = id.HasValue ? await service.GetAsync(id.Value, User) : null;
+        if (id.HasValue && quote == null) return NotFound();
+        return await FormAsync(request, id, quote?.QuoteNo);
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
-    public IActionResult Edit(int id, QuotationViewModel model)
+    private async Task<IActionResult> DecideAsync(int id, bool accept)
     {
-        model.Id = id;
-        return SaveQuote(model);
-    }
-
-    // Details / Printable sheet
-    [HttpGet]
-    public IActionResult Details(int id)
-    {
-        var quote = MockQuotationData.Get(id);
-        if (quote == null) return NotFound();
-
-        ViewBag.Mechanics = new SelectList(MockJobData.Mechanics);
-        return View(quote);
-    }
-
-    // Front Desk sends to Owner
-    [HttpPost, ValidateAntiForgeryToken]
-    public IActionResult SubmitForApproval(int id)
-    {
-        var username = User.Identity?.Name ?? "FrontDesk";
-        if (MockQuotationData.SubmitForApproval(id, username))
-            TempData["Success"] = "Quotation submitted to Owner for approval.";
-        else
-            TempData["Error"] = "Could not submit quotation.";
-
-        return RedirectToAction(nameof(Details), new { id });
-    }
-
-    // Owner Approves
-    [HttpPost, Authorize(Roles = "Owner"), ValidateAntiForgeryToken]
-    public IActionResult OwnerApprove(int id, string remarks)
-    {
-        var username = User.Identity?.Name ?? "Owner";
-        if (MockQuotationData.OwnerApprove(id, remarks, username))
-            TempData["Success"] = "Quotation approved by Owner.";
-        else
-            TempData["Error"] = "Failed to approve quotation.";
-
-        return RedirectToAction(nameof(Details), new { id });
-    }
-
-    // Owner Requests Revision
-    [HttpPost, Authorize(Roles = "Owner"), ValidateAntiForgeryToken]
-    public IActionResult OwnerReject(int id, string remarks)
-    {
-        if (string.IsNullOrWhiteSpace(remarks))
+        try
         {
-            TempData["Error"] = "Please provide a reason or note for requested revisions.";
-            return RedirectToAction(nameof(Details), new { id });
+            var decision = await service.RespondAsync(id, User, accept);
+            TempData["Success"] = accept
+                ? $"Quotation accepted. Job card {decision.JobNo} created."
+                : "Quotation rejected.";
         }
+        catch (SqlException error) when (error.Number == 51001) { return NotFound(); }
+        catch (SqlException error) when (error.Number == 51002) { TempData["Error"] = error.Message; }
 
-        var username = User.Identity?.Name ?? "Owner";
-        if (MockQuotationData.OwnerReject(id, remarks, username))
-            TempData["Warning"] = "Revision requested from Front Desk.";
-        else
-            TempData["Error"] = "Failed to update quotation.";
-
-        return RedirectToAction(nameof(Details), new { id });
-    }
-
-    // Front Desk sends to Customer
-    [HttpPost, ValidateAntiForgeryToken]
-    public IActionResult SendToCustomer(int id)
-    {
-        var username = User.Identity?.Name ?? "FrontDesk";
-        if (MockQuotationData.SendToCustomer(id, username))
-            TempData["Success"] = "Quotation status updated to 'Sent to Customer'.";
-
-        return RedirectToAction(nameof(Details), new { id });
-    }
-
-    // Convert to Job Card
-    [HttpPost, ValidateAntiForgeryToken]
-    public IActionResult ConvertToJobCard(int id, string mechanic)
-    {
-        if (string.IsNullOrWhiteSpace(mechanic))
-        {
-            TempData["Error"] = "Please select a mechanic to assign the new job card.";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        var username = User.Identity?.Name ?? "FrontDesk";
-        var jobNo = MockQuotationData.ConvertToJobCard(id, mechanic, username);
-
-        if (jobNo != null)
-        {
-            TempData["Success"] = $"Quotation successfully converted to Job Card {jobNo}!";
-            return RedirectToAction("Board", "JobCards");
-        }
-
-        TempData["Error"] = "Could not convert quotation to job card.";
-        return RedirectToAction(nameof(Details), new { id });
-    }
-
-    private IActionResult SaveQuote(QuotationViewModel model)
-    {
-        // Drop blank rows
-        model.Parts = (model.Parts ?? new()).Where(p => !string.IsNullOrWhiteSpace(p.PartName)).ToList();
-        model.Labour = (model.Labour ?? new()).Where(l => !string.IsNullOrWhiteSpace(l.Description)).ToList();
-
-        if (!ModelState.IsValid)
-            return View("Form", model);
-
-        var username = User.Identity?.Name ?? "User";
-        var isNew = model.Id == 0;
-        MockQuotationData.Save(model, username);
-
-        TempData["Success"] = isNew ? "Quotation created as Draft." : "Quotation updated.";
-        return RedirectToAction(nameof(Details), new { id = model.Id });
+        return RedirectToAction(nameof(Respond), new { id });
     }
 }
