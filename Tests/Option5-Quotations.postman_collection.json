@@ -1,0 +1,1527 @@
+{
+  "info": {
+    "name": "AutoTrack | Option 5 quotations",
+    "description": "Run the entire collection once in order against the disposable LocalDB demo in docs/Option5-Database-Demo.md. Set ownerPassword locally. Keep cookies enabled. The run creates temporary users, a booking, two quotations and one job card.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://localhost:7020",
+      "type": "string"
+    },
+    {
+      "key": "ownerEmail",
+      "value": "owner@example.test",
+      "type": "string"
+    },
+    {
+      "key": "ownerPassword",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Set up the demo",
+      "item": [
+        {
+          "name": "Start a new test run",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/antiforgery-token",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const url = pm.variables.get(\"baseUrl\");",
+                  "if (!/^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(url) || !pm.variables.get(\"ownerPassword\")) {",
+                  "    throw new Error(\"Set a local baseUrl and the demo ownerPassword before running.\");",
+                  "}",
+                  "const run = pm.variables.replaceIn(\"{{$guid}}\").slice(0, 8);",
+                  "pm.variables.set(\"testPassword\", \"Demo!\" + pm.variables.replaceIn(\"{{$guid}}\") + \"Aa9\");",
+                  "pm.variables.set(\"vehicleNo\", \"QT-\" + run.toUpperCase());",
+                  "pm.variables.set(\"bookingDate\", new Date(Date.now() + (30 + Math.floor(Math.random() * 365)) * 86400000).toISOString().slice(0, 10));",
+                  "for (const user of [\"desk\", \"customer\", \"other\"]) {",
+                  "    pm.variables.set(user + \"Email\", user + \"-\" + run + \"@example.test\");",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const token = pm.response.json().token;",
+                  "    pm.test(\"Received a form security token\", function () {",
+                  "        pm.expect(token).to.be.a(\"string\").and.not.empty;",
+                  "    });",
+                  "    pm.variables.set(\"csrf\", token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as Owner",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"loginBody\", JSON.stringify({",
+                  "    username: pm.variables.get(\"ownerEmail\"),",
+                  "    password: pm.variables.get(\"ownerPassword\")",
+                  "}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Signed in with the Owner role\", function () {",
+                  "        pm.expect(pm.response.json().roles).to.include(\"Owner\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh token for Owner",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/antiforgery-token",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const token = pm.response.json().token;",
+                  "    pm.test(\"Received a form security token\", function () {",
+                  "        pm.expect(token).to.be.a(\"string\").and.not.empty;",
+                  "    });",
+                  "    pm.variables.set(\"csrf\", token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Front Desk",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/users",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Quotation Front Desk\",\n  \"email\": \"{{deskEmail}}\",\n  \"role\": \"FrontDesk\",\n  \"password\": \"{{testPassword}}\",\n  \"phone\": \"0771234567\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    const account = pm.response.json();",
+                  "    pm.test(\"Created the FrontDesk account\", function () {",
+                  "        pm.expect(account.role).to.eql(\"FrontDesk\");",
+                  "        pm.expect(account.id).to.be.a(\"string\").and.not.empty;",
+                  "    });",
+                  "    pm.variables.set(\"deskId\", account.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Customer One",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/users",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Quotation Customer One\",\n  \"email\": \"{{customerEmail}}\",\n  \"role\": \"Customer\",\n  \"password\": \"{{testPassword}}\",\n  \"phone\": \"0771234567\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    const account = pm.response.json();",
+                  "    pm.test(\"Created the Customer account\", function () {",
+                  "        pm.expect(account.role).to.eql(\"Customer\");",
+                  "        pm.expect(account.id).to.be.a(\"string\").and.not.empty;",
+                  "    });",
+                  "    pm.variables.set(\"customerId\", account.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Customer Two",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/users",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Quotation Customer Two\",\n  \"email\": \"{{otherEmail}}\",\n  \"role\": \"Customer\",\n  \"password\": \"{{testPassword}}\",\n  \"phone\": \"0771234567\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    const account = pm.response.json();",
+                  "    pm.test(\"Created the Customer account\", function () {",
+                  "        pm.expect(account.role).to.eql(\"Customer\");",
+                  "        pm.expect(account.id).to.be.a(\"string\").and.not.empty;",
+                  "    });",
+                  "    pm.variables.set(\"otherId\", account.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as Customer One",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"loginBody\", JSON.stringify({",
+                  "    username: pm.variables.get(\"customerEmail\"),",
+                  "    password: pm.variables.get(\"testPassword\")",
+                  "}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Signed in with the Customer role\", function () {",
+                  "        pm.expect(pm.response.json().roles).to.include(\"Customer\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh token for Customer One",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/antiforgery-token",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const token = pm.response.json().token;",
+                  "    pm.test(\"Received a form security token\", function () {",
+                  "        pm.expect(token).to.be.a(\"string\").and.not.empty;",
+                  "    });",
+                  "    pm.variables.set(\"csrf\", token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register the vehicle through a service booking",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/Appointments/Book",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "CustomerName",
+                  "value": "Quotation Customer One",
+                  "type": "text"
+                },
+                {
+                  "key": "CustomerPhone",
+                  "value": "0771234567",
+                  "type": "text"
+                },
+                {
+                  "key": "CustomerEmail",
+                  "value": "{{customerEmail}}",
+                  "type": "text"
+                },
+                {
+                  "key": "VehicleNo",
+                  "value": "{{vehicleNo}}",
+                  "type": "text"
+                },
+                {
+                  "key": "VehicleModel",
+                  "value": "Toyota Prius",
+                  "type": "text"
+                },
+                {
+                  "key": "ServiceType",
+                  "value": "Brake Inspection & Pad Replacement",
+                  "type": "text"
+                },
+                {
+                  "key": "AppointmentDate",
+                  "value": "{{bookingDate}}",
+                  "type": "text"
+                },
+                {
+                  "key": "TimeSlot",
+                  "value": "08:30 AM - 10:00 AM",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 302\", function () {",
+                  "    pm.response.to.have.status(302);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Prepare and send quotations",
+      "item": [
+        {
+          "name": "Sign in as Front Desk",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"loginBody\", JSON.stringify({",
+                  "    username: pm.variables.get(\"deskEmail\"),",
+                  "    password: pm.variables.get(\"testPassword\")",
+                  "}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Signed in with the FrontDesk role\", function () {",
+                  "        pm.expect(pm.response.json().roles).to.include(\"FrontDesk\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh token for Front Desk",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/antiforgery-token",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const token = pm.response.json().token;",
+                  "    pm.test(\"Received a form security token\", function () {",
+                  "        pm.expect(token).to.be.a(\"string\").and.not.empty;",
+                  "    });",
+                  "    pm.variables.set(\"csrf\", token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Find the active customer",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/quotations/customers",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"The new customer appears in the picker\", function () {",
+                  "        const ids = pm.response.json().map(customer => customer.id);",
+                  "        pm.expect(ids).to.include(pm.variables.get(\"customerId\"));",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Find the registered vehicle",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/quotations/customers/{{customerId}}/vehicles",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const vehicle = pm.response.json().find(v => v.vehicleNo === pm.variables.get(\"vehicleNo\"));",
+                  "    pm.test(\"Vehicle belongs to Customer One\", function () {",
+                  "        pm.expect(vehicle).to.have.property(\"id\");",
+                  "    });",
+                  "    if (vehicle) pm.variables.set(\"vehicleId\", vehicle.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a mismatched customer and vehicle",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/quotations",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"{{otherId}}\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"customerRequest\": \"Check brakes\",\n  \"discountPercent\": 10,\n  \"includeVat\": true,\n  \"items\": [\n    {\n      \"itemType\": \"Part\",\n      \"description\": \"Brake pad\",\n      \"quantity\": 2,\n      \"unitPrice\": 100\n    },\n    {\n      \"itemType\": \"Labour\",\n      \"description\": \"Fit pads\",\n      \"quantity\": 1.25,\n      \"unitPrice\": 9.88\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save a draft with a deliberately incorrect total",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/quotations",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"customerRequest\": \"Check brakes\",\n  \"discountPercent\": 10,\n  \"includeVat\": true,\n  \"items\": [\n    {\n      \"itemType\": \"Part\",\n      \"description\": \"Brake pad\",\n      \"quantity\": 2,\n      \"unitPrice\": 100\n    },\n    {\n      \"itemType\": \"Labour\",\n      \"description\": \"Fit pads\",\n      \"quantity\": 1.25,\n      \"unitPrice\": 9.88\n    }\n  ],\n  \"grandTotal\": 1,\n  \"status\": \"Accepted\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    const quote = pm.response.json();",
+                  "    pm.test(\"SQL calculates the draft total from the lines\", function () {",
+                  "        pm.expect(quote.status).to.eql(\"Draft\");",
+                  "        pm.expect(quote.netSubtotal).to.eql(212.35);",
+                  "        pm.expect(quote.discountAmount).to.eql(21.24);",
+                  "        pm.expect(quote.vatAmount).to.eql(34.40);",
+                  "        pm.expect(quote.grandTotal).to.eql(225.51);",
+                  "        pm.expect(quote.items).to.have.lengthOf(2);",
+                  "    });",
+                  "    pm.variables.set(\"quoteId\", quote.id);",
+                  "    pm.variables.set(\"rowVersion\", quote.rowVersion);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit the part price and recalculate totals",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/quotations/{{quoteId}}",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"customerRequest\": \"Check brakes\",\n  \"discountPercent\": 10,\n  \"includeVat\": true,\n  \"items\": [\n    {\n      \"itemType\": \"Part\",\n      \"description\": \"Brake pad\",\n      \"quantity\": 2,\n      \"unitPrice\": 125\n    },\n    {\n      \"itemType\": \"Labour\",\n      \"description\": \"Fit pads\",\n      \"quantity\": 1.25,\n      \"unitPrice\": 9.88\n    }\n  ],\n  \"rowVersion\": \"{{rowVersion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const quote = pm.response.json();",
+                  "    pm.test(\"The new total and version reflect the edit\", function () {",
+                  "        pm.expect(quote.grandTotal).to.eql(278.61);",
+                  "        pm.expect(quote.rowVersion).not.to.eql(pm.variables.get(\"rowVersion\"));",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject an edit with the old version",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/quotations/{{quoteId}}",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"customerRequest\": \"Check brakes\",\n  \"discountPercent\": 10,\n  \"includeVat\": true,\n  \"items\": [\n    {\n      \"itemType\": \"Part\",\n      \"description\": \"Brake pad\",\n      \"quantity\": 2,\n      \"unitPrice\": 100\n    },\n    {\n      \"itemType\": \"Labour\",\n      \"description\": \"Fit pads\",\n      \"quantity\": 1.25,\n      \"unitPrice\": 9.88\n    }\n  ],\n  \"rowVersion\": \"{{rowVersion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send the edited quotation",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/quotations/{{quoteId}}/send",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter by vehicle and status",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/quotations?search={{vehicleNo}}&status=Sent",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"The list returns the sent quotation\", function () {",
+                  "        const rows = pm.response.json();",
+                  "        pm.expect(rows).to.have.lengthOf(1);",
+                  "        pm.expect(rows[0].id).to.eql(pm.variables.get(\"quoteId\"));",
+                  "        pm.expect(rows[0].grandTotal).to.eql(278.61);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create a second draft for rejection",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/quotations",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"customerRequest\": \"Check brakes\",\n  \"discountPercent\": 10,\n  \"includeVat\": true,\n  \"items\": [\n    {\n      \"itemType\": \"Part\",\n      \"description\": \"Brake pad\",\n      \"quantity\": 2,\n      \"unitPrice\": 100\n    },\n    {\n      \"itemType\": \"Labour\",\n      \"description\": \"Fit pads\",\n      \"quantity\": 1.25,\n      \"unitPrice\": 9.88\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    pm.variables.set(\"rejectId\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send the second quotation",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/quotations/{{rejectId}}/send",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff cannot accept on the customer’s behalf",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/quotations/{{quoteId}}/accept",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Test customer access and decisions",
+      "item": [
+        {
+          "name": "Sign in as Customer Two",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"loginBody\", JSON.stringify({",
+                  "    username: pm.variables.get(\"otherEmail\"),",
+                  "    password: pm.variables.get(\"testPassword\")",
+                  "}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Signed in with the Customer role\", function () {",
+                  "        pm.expect(pm.response.json().roles).to.include(\"Customer\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh token for Customer Two",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/antiforgery-token",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const token = pm.response.json().token;",
+                  "    pm.test(\"Received a form security token\", function () {",
+                  "        pm.expect(token).to.be.a(\"string\").and.not.empty;",
+                  "    });",
+                  "    pm.variables.set(\"csrf\", token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Another customer cannot read the quotation",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/quotations/{{quoteId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Another customer cannot accept the quotation",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/quotations/{{quoteId}}/accept",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as Customer One",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"loginBody\", JSON.stringify({",
+                  "    username: pm.variables.get(\"customerEmail\"),",
+                  "    password: pm.variables.get(\"testPassword\")",
+                  "}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Signed in with the Customer role\", function () {",
+                  "        pm.expect(pm.response.json().roles).to.include(\"Customer\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh token for Customer One",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/antiforgery-token",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const token = pm.response.json().token;",
+                  "    pm.test(\"Received a form security token\", function () {",
+                  "        pm.expect(token).to.be.a(\"string\").and.not.empty;",
+                  "    });",
+                  "    pm.variables.set(\"csrf\", token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Review the quotation as its customer",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/quotations/{{quoteId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const quote = pm.response.json();",
+                  "    pm.test(\"The customer sees the sent estimate without internal history\", function () {",
+                  "        pm.expect(quote.status).to.eql(\"Sent\");",
+                  "        pm.expect(quote.grandTotal).to.eql(278.61);",
+                  "        pm.expect(quote.audit).to.be.empty;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customers cannot edit quotations",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/quotations/{{quoteId}}",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"customerRequest\": \"Check brakes\",\n  \"discountPercent\": 10,\n  \"includeVat\": true,\n  \"items\": [\n    {\n      \"itemType\": \"Part\",\n      \"description\": \"Brake pad\",\n      \"quantity\": 2,\n      \"unitPrice\": 125\n    },\n    {\n      \"itemType\": \"Labour\",\n      \"description\": \"Fit pads\",\n      \"quantity\": 1.25,\n      \"unitPrice\": 9.88\n    }\n  ],\n  \"rowVersion\": \"{{rowVersion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept and create a job card",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/quotations/{{quoteId}}/accept",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const result = pm.response.json();",
+                  "    pm.test(\"Acceptance created a linked job card\", function () {",
+                  "        pm.expect(result.status).to.eql(\"Accepted\");",
+                  "        pm.expect(result.jobCardId).to.be.above(0);",
+                  "        pm.expect(result.jobNo).to.match(/^JC-\\d+$/);",
+                  "    });",
+                  "    pm.variables.set(\"jobId\", result.jobCardId);",
+                  "    pm.variables.set(\"jobNo\", result.jobNo);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Repeat Accept and check the same job card",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/quotations/{{quoteId}}/accept",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const result = pm.response.json();",
+                  "    pm.test(\"The second response returns the original job\", function () {",
+                  "        pm.expect(result.jobCardId).to.eql(pm.variables.get(\"jobId\"));",
+                  "        pm.expect(result.jobNo).to.eql(pm.variables.get(\"jobNo\"));",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject the second quotation",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/quotations/{{rejectId}}/reject",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const result = pm.response.json();",
+                  "    pm.test(\"Rejection creates no job card\", function () {",
+                  "        pm.expect(result.status).to.eql(\"Rejected\");",
+                  "        pm.expect(result.jobCardId).to.be.null;",
+                  "        pm.expect(result.jobNo).to.be.null;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A rejected quotation cannot be accepted",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/quotations/{{rejectId}}/accept",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Verify the job and audit trail",
+      "item": [
+        {
+          "name": "Sign in as Owner for verification",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"loginBody\", JSON.stringify({",
+                  "    username: pm.variables.get(\"ownerEmail\"),",
+                  "    password: pm.variables.get(\"ownerPassword\")",
+                  "}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Signed in with the Owner role\", function () {",
+                  "        pm.expect(pm.response.json().roles).to.include(\"Owner\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh token for Owner for verification",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/antiforgery-token",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const token = pm.response.json().token;",
+                  "    pm.test(\"Received a form security token\", function () {",
+                  "        pm.expect(token).to.be.a(\"string\").and.not.empty;",
+                  "    });",
+                  "    pm.variables.set(\"csrf\", token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check the copied part and labour in Option 1",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/job-cards/{{jobId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const job = pm.response.json();",
+                  "    pm.test(\"One pending job contains the edited quotation lines\", function () {",
+                  "        pm.expect(job.jobNo).to.eql(pm.variables.get(\"jobNo\"));",
+                  "        pm.expect(job.status).to.eql(\"Pending\");",
+                  "        pm.expect(job.parts).to.have.lengthOf(1);",
+                  "        pm.expect(job.parts[0]).to.include({ partName: \"Brake pad\", quantity: 2, unitPrice: 125 });",
+                  "        pm.expect(job.labour).to.have.lengthOf(1);",
+                  "        pm.expect(job.labour[0]).to.include({ description: \"Fit pads\", hours: 1.25, rate: 9.88 });",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check the audit trail and job link",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/quotations/{{quoteId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const quote = pm.response.json();",
+                  "    pm.test(\"The trigger recorded acceptance and exactly one job link\", function () {",
+                  "        pm.expect(quote.convertedJobCardNo).to.eql(pm.variables.get(\"jobNo\"));",
+                  "        const accepted = quote.audit.filter(a => a.oldStatus === \"Sent\" && a.newStatus === \"Accepted\");",
+                  "        const linked = quote.audit.filter(a => a.newJobCardId === pm.variables.get(\"jobId\"));",
+                  "        pm.expect(accepted).to.have.lengthOf(1);",
+                  "        pm.expect(linked).to.have.lengthOf(1);",
+                  "        pm.expect(accepted[0].actorUsername).to.eql(pm.variables.get(\"customerEmail\"));",
+                  "        pm.expect(linked[0].actorUsername).to.eql(pm.variables.get(\"customerEmail\"));",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/logout",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrf}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

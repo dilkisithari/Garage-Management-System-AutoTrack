@@ -118,8 +118,19 @@ public sealed class QuotationRepository(AutoTrackDbContext db)
         connection.ExecuteAsync("dbo.SendQuotation", new { QuotationId = id },
             commandType: CommandType.StoredProcedure);
 
-    public Task<QuotationDecision> RespondAsync(int id, string customerId, bool accept) =>
-        connection.QuerySingleAsync<QuotationDecision>("dbo.RespondToQuotation",
-            new { QuotationId = id, CustomerId = customerId, Accept = accept },
-            commandType: CommandType.StoredProcedure);
+    public Task<QuotationDecision> RespondAsync(int id, string customerId, string? username, bool accept) =>
+        // Customer pages use /Quotation, outside the shared audit middleware's route prefixes.
+        // Set the actor on the same SQL session as the decision and restore its previous value.
+        connection.QuerySingleAsync<QuotationDecision>("""
+            DECLARE @PreviousActor sql_variant = SESSION_CONTEXT(N'ActorUsername');
+            EXEC sys.sp_set_session_context @key = N'ActorUsername', @value = @Actor;
+            BEGIN TRY
+                EXEC dbo.RespondToQuotation @QuotationId, @CustomerId, @Accept;
+            END TRY
+            BEGIN CATCH
+                EXEC sys.sp_set_session_context @key = N'ActorUsername', @value = @PreviousActor;
+                THROW;
+            END CATCH;
+            EXEC sys.sp_set_session_context @key = N'ActorUsername', @value = @PreviousActor;
+            """, new { QuotationId = id, CustomerId = customerId, Actor = username ?? customerId, Accept = accept });
 }
