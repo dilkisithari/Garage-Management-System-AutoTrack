@@ -41,7 +41,7 @@ public sealed class QuotationService(AutoTrackDbContext db)
     public Task SendAsync(int id) => repository.SendAsync(id);
 
     public Task<QuotationDecision> RespondAsync(int id, ClaimsPrincipal user, bool accept) =>
-        repository.RespondAsync(id, CustomerId(user), accept);
+        repository.RespondAsync(id, CustomerId(user), user.Identity?.Name, accept);
 
     private static string? CustomerScope(ClaimsPrincipal user)
     {

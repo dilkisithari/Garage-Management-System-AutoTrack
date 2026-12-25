@@ -1,11 +1,52 @@
 # Option 5 Quotation Database Demo
 
-Use a disposable LocalDB database for this demonstration. From the repository root in Command Prompt, start AutoTrack once and wait for it to listen. The existing startup runner installs the quotation tables, procedures, trigger, views, and permissions.
+## 1. Start the demo
+
+Use a disposable LocalDB database. The Postman collection creates accounts, a booking, quotations and a job card. The SQL workflow test also installs a temporary trigger to simulate a failure.
+
+Open Command Prompt in the repository root. On the first run, choose a demo password with at least 12 characters, including uppercase and lowercase letters, a digit and a symbol. Enter it when prompted. The app creates the Owner account on first startup. On later runs, use the same password for that database.
 
 ```bat
 set "ConnectionStrings__AutoTrack=Server=(localdb)\MSSQLLocalDB;Database=AutoTrack_QuotationTest_Demo;Trusted_Connection=True;TrustServerCertificate=True"
+set "BootstrapOwner__Email=owner@example.test"
+set /p "BootstrapOwner__Password=Enter the demo Owner password: "
 dotnet run --launch-profile https
 ```
+
+Wait for the app to listen on `https://localhost:7020`. The startup runner installs the quotation tables, procedures, trigger, views and permissions. Keep this window open.
+
+## 2. Run the Postman collection
+
+1. Open the Postman desktop app. Choose **Import** and select [Option5-Quotations.postman_collection.json](../Tests/Option5-Quotations.postman_collection.json).
+2. Open **AutoTrack | Option 5 quotations** and select **Variables**. Set the local value of `ownerPassword` to the demo password. The defaults are `owner@example.test` and `https://localhost:7020`. If you started the demo on a different local port, update `baseUrl` without a trailing slash. Save the local values.
+3. Select **Run collection**. Keep all four folders selected in order, set **Iterations** to **1**, and keep cookies enabled. Run the collection. The sign-ins and security tokens are handled automatically.
+4. Open the results and expand **Accept and create a job card** and **Repeat Accept and check the same job card**. Both requests should return the same job number and ID. A complete run executes **39 requests and 66 checks**.
+
+The collection generates unique test accounts for Front Desk and two customers. Customer One books a service to register a vehicle. Front Desk creates two estimates for that vehicle. Customer Two tries to access the first estimate. Customer One accepts the first and rejects the second. Finally, the Owner checks the job card and the audit history.
+
+| Check | Expected result |
+|---|---|
+| Save with a submitted total of LKR 1 and a submitted status of Accepted | HTTP 201, Draft, LKR 225.51 calculated from the item lines |
+| Edit the part price from LKR 100 to LKR 125 | HTTP 200, LKR 278.61 and a new row version |
+| Reuse the previous row version | HTTP 409, stale edit rejected |
+| Pair the vehicle with another customer | HTTP 400 |
+| Staff attempt to accept or customer attempts to edit | HTTP 403 |
+| Another customer tries to read or accept the quotation | HTTP 404 |
+| Accept twice | HTTP 200 both times, same job number and ID |
+| Reject the second estimate, then try to accept it | HTTP 200 with a null job link, then HTTP 409 |
+
+The expected 400, 403, 404 and 409 responses count as passes. If the first login fails, check the demo password and the running app URL. Run the whole collection again after correcting the setup. Each run creates fresh demo records.
+
+## 3. Show the screens
+
+1. In a private browser window, register a customer at `/Account/Register` and sign in. Open `/Appointments/Book` and book a service with a new vehicle registration. This makes the vehicle available in the quotation builder.
+2. In a separate browser session, sign in as the demo Owner. Open **Operations → Quotations → New Quotation** or visit `/FrontDesk/Quotations`. Select the customer and their vehicle. Enter **Check brakes** as the requested work.
+3. Add **Brake pad**, quantity **2**, unit price **100**. Add **Fit pads**, **1.25** hours at **9.88** per hour. Set a **10%** discount and enable **18% VAT**. The preview should show **LKR 225.51**. Save the draft and compare the displayed total with the preview.
+4. Edit the draft, set the part price to **125**, and save. The total should be **LKR 278.61**. Click **Send to Customer**. The quotation becomes visible in the customer's list.
+5. In the customer session, open `/Quotation`. Click **View** and show the read-only estimate and the note about job creation. Click **Accept** and record the job number. Refresh the Owner's details page to show **Accepted**, the same job number and the audit trail.
+6. Send a second quotation and click **Reject** as the customer. Use the staff list's **Rejected** filter to show that the second quotation has no job number.
+
+## 4. Run the SQL tests
 
 In a second Command Prompt, run the three test scripts from the repository root.
 
@@ -17,7 +58,7 @@ sqlcmd -S "(localdb)\MSSQLLocalDB" -E -d AutoTrack_QuotationTest_Demo -I -b -i D
 
 The workflow test leaves example rows that you can query. Its failure case throws during the part copy, after the job header insert. The quotation stays **Sent** and the new job disappears when the transaction rolls back. The reporting test rolls back its own fixtures after checking the trigger, views, and SQL role permissions.
 
-## Queries to show in SSMS
+## 5. Queries to show in SSMS
 
 Connect to `(localdb)\MSSQLLocalDB`, select `AutoTrack_QuotationTest_Demo`, and run:
 
@@ -29,6 +70,7 @@ FROM dbo.vw_QuotationSummary
 ORDER BY Id DESC;
 
 -- See the status, price and job-link changes captured by the trigger.
+-- To inspect a specific screen result, replace this lookup with its quotation ID.
 DECLARE @QuoteId int = (
     SELECT TOP (1) Id FROM dbo.vw_QuotationSummary
     WHERE Status = N'Accepted' ORDER BY Id DESC
@@ -53,6 +95,12 @@ SELECT JobNo, Status, TotalCost FROM dbo.JOB_CARD WHERE Id = @JobCardId;
 SELECT PartName, Quantity, UnitPrice FROM dbo.JOB_PART WHERE JobCardId = @JobCardId;
 SELECT Description, Hours, Rate FROM dbo.JOB_LABOUR WHERE JobCardId = @JobCardId;
 
+-- Inspect the latest forced failure from the workflow test.
+SELECT TOP (1) QuoteNo, Status, ConvertedJobCardNo
+FROM dbo.vw_QuotationSummary
+WHERE CustomerRequest = N'Rollback job'
+ORDER BY Id DESC;
+
 -- Show the CTE, conditional aggregation, and acceptance rate.
 SELECT MonthStart, QuotationCount, DraftCount, SentCount, AcceptedCount,
        RejectedCount, QuotedValue, AcceptedValue, AcceptanceRatePercent
@@ -60,11 +108,14 @@ FROM dbo.vw_QuotationMonthlyStats
 ORDER BY MonthStart DESC;
 ```
 
-The last view groups quotations by their creation month and uses the current status of each quotation. The acceptance rate is accepted divided by accepted plus rejected, expressed as a percentage. Months with no answered quotations return a null rate.
+The rollback query should show **Sent** with a null job number. The workflow test also checks that the customer has no extra job card after the failure.
 
-## What to point out
+The monthly view groups quotations by their creation month and uses the current status of each quotation. The acceptance rate is accepted divided by accepted plus rejected, expressed as a percentage. Months with no answered quotations return a null rate.
+
+## 6. What to point out
 
 - **Integrity.** The tables use primary and foreign keys, unique indexes, and checks. SQL Server generates the quote number with a sequence and tracks stale edits with `rowversion`.
 - **Transactions.** `SaveQuotation` calculates the totals from item lines. `RespondToQuotation` and `ConvertQuotationToJobCard` commit the acceptance and job-card copy together. A lock on the quotation serializes concurrent responses.
 - **Audit.** The trigger reads `inserted` and `deleted` and writes the old and new values to the shared `AUDIT_LOG`. The quotation audit view exposes those fields without granting access to the full audit table.
 - **Permissions.** SQL staff roles can use the quotation views and staff procedures. The web application handles customer responses under its service connection using the signed-in Identity user ID. Direct SQL end-user roles cannot call the response or conversion procedure.
+- **Pricing.** SQL rounds each line to two decimal places, applies the percentage discount, then calculates VAT on the discounted amount. The edited quotation has a subtotal of LKR 262.35, discount of LKR 26.24 and VAT of LKR 42.50. Option 1 calculates job cost from the copied part and labour lines, so its cost is LKR 262.35 for this example.
