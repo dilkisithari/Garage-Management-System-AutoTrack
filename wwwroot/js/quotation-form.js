@@ -12,42 +12,70 @@
         return isNaN(n) ? 0 : n;
     }
 
-    function reindex(tbody) {
-        tbody.querySelectorAll('tr.quote-row').forEach(function (tr, index) {
-            tr.querySelectorAll('[name]').forEach(function (el) {
-                el.name = el.name.replace(/^([A-Za-z]+)\[[^\]]*\]/, '$1[' + index + ']');
+    const customer = document.getElementById('CustomerId');
+    const vehicle = document.getElementById('VehicleId');
+    const message = document.getElementById('vehicle-message');
+    let lookup;
+
+    customer.addEventListener('change', async function () {
+        lookup?.abort();
+        vehicle.replaceChildren(new Option('Select a vehicle', ''));
+        message.textContent = '';
+        if (!customer.value) return;
+
+        lookup = new AbortController();
+        message.textContent = 'Loading vehicles…';
+        try {
+            const url = customer.dataset.customersUrl + '/' + encodeURIComponent(customer.value) + '/vehicles';
+            const response = await fetch(url, { signal: lookup.signal });
+            if (!response.ok) throw new Error('Vehicle lookup failed');
+            const vehicles = await response.json();
+            for (const item of vehicles) {
+                vehicle.add(new Option([item.vehicleNo, item.model].filter(Boolean).join(' '), item.id));
+            }
+            message.textContent = vehicles.length ? '' : 'This customer has no registered vehicles.';
+        } catch (error) {
+            if (error.name !== 'AbortError') message.textContent = 'Could not load vehicles. Select the customer again.';
+        }
+    });
+
+    function reindex() {
+        form.querySelectorAll('tr.quote-row').forEach(function (row, index) {
+            row.querySelectorAll('[name]').forEach(function (input) {
+                input.name = input.name.replace(/^Items\[\d+\]/, 'Items[' + index + ']');
+                input.id = 'Items_' + index + '__' + input.name.split('.')[1];
             });
         });
     }
 
+    function roundMoney(value) {
+        return Math.round((value + Number.EPSILON) * 100) / 100;
+    }
+
+    function subtotal(section) {
+        let total = 0;
+        form.querySelectorAll('[data-rows="' + section + '"] tr.quote-row').forEach(function (row) {
+            const quantity = num(row.querySelector('.js-quantity').value);
+            const price = num(row.querySelector('.js-price').value);
+            const line = roundMoney(quantity * price);
+            row.querySelector('.js-line-total').textContent = money(line).slice(4);
+            total += line;
+        });
+        return roundMoney(total);
+    }
+
     function recalc() {
-        var partsTotal = 0;
-        form.querySelectorAll('[data-rows="parts"] tr.quote-row').forEach(function (tr) {
-            var qty = num(tr.querySelector('.js-qty').value);
-            var price = num(tr.querySelector('.js-price').value);
-            var line = qty * price;
-            tr.querySelector('.js-line-total').textContent = line.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            partsTotal += line;
-        });
-
-        var labourTotal = 0;
-        form.querySelectorAll('[data-rows="labour"] tr.quote-row').forEach(function (tr) {
-            var hours = num(tr.querySelector('.js-hours').value);
-            var rate = num(tr.querySelector('.js-rate').value);
-            var line = hours * rate;
-            tr.querySelector('.js-line-total').textContent = line.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            labourTotal += line;
-        });
-
+        const partsTotal = subtotal('parts');
+        const labourTotal = subtotal('labour');
         var netSubtotal = partsTotal + labourTotal;
         var discountPct = num(document.getElementById('input-discount').value);
         if (discountPct < 0) discountPct = 0;
         if (discountPct > 100) discountPct = 100;
 
-        var discountAmt = netSubtotal * (discountPct / 100);
+        var discountAmt = roundMoney(netSubtotal * discountPct / 100);
         var afterDiscount = netSubtotal - discountAmt;
         var vatChecked = document.getElementById('input-vat').checked;
-        var vatAmt = vatChecked ? afterDiscount * 0.18 : 0;
+        var vatAmt = vatChecked ? roundMoney(afterDiscount * 0.18) : 0;
         var grandTotal = afterDiscount + vatAmt;
 
         document.getElementById('display-parts-subtotal').textContent = money(partsTotal);
@@ -61,16 +89,14 @@
     function addRow(section) {
         var tbody = form.querySelector('[data-rows="' + section + '"]');
         var template = document.getElementById('tpl-' + section);
-        var count = tbody.querySelectorAll('tr.quote-row').length;
-        var html = template.innerHTML.split('__INDEX__').join(count);
-        tbody.insertAdjacentHTML('beforeend', html);
-        reindex(tbody);
+        tbody.append(template.content.cloneNode(true));
+        reindex();
         recalc();
     }
 
     // Event Delegation
     form.addEventListener('input', function (e) {
-        if (e.target.matches('.js-qty, .js-price, .js-hours, .js-rate, #input-discount')) recalc();
+        if (e.target.matches('.js-quantity, .js-price, #input-discount')) recalc();
     });
 
     form.addEventListener('change', function (e) {
@@ -89,9 +115,8 @@
         if (btnDel) {
             e.preventDefault();
             var tr = btnDel.closest('tr');
-            var tbody = tr.parentNode;
             tr.remove();
-            reindex(tbody);
+            reindex();
             recalc();
         }
     });

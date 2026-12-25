@@ -1,71 +1,60 @@
-@model QuotationViewModel
+@using AutoTrack.Models.Quotation
+@model QuotationDetail
 @{
     ViewData["Title"] = $"Quotation {Model.QuoteNo}";
-    var isOwner = User.IsInRole("Owner");
+    var customer = User.IsInRole("Customer");
+    var expired = Model.ExpiryDate.Date < DateTime.UtcNow.Date;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4 d-print-none">
     <div>
-        <a asp-action="Index" class="btn btn-link text-secondary p-0 mb-1"><i class="bi bi-arrow-left"></i> Back to Quotations</a>
+        <a asp-action="@(customer ? "CustomerIndex" : "Index")" class="btn btn-link text-secondary p-0 mb-1"><i class="bi bi-arrow-left"></i> Back to Quotations</a>
         <h1 class="dt-h1 mb-0">Quotation @Model.QuoteNo</h1>
     </div>
     <div class="d-flex gap-2 flex-wrap">
         <button type="button" class="btn btn-outline-dt" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print / Save PDF</button>
 
-        @if (Model.Status != "Converted")
+        @if (!customer && Model.Status == "Draft")
         {
-            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary"><i class="bi bi-pencil me-1"></i>Edit</a>
-        }
-
-        <!-- Workflow Action Buttons -->
-        @if (Model.Status == "Draft" || Model.Status == "Revision Requested")
-        {
-            <form asp-action="SubmitForApproval" asp-route-id="@Model.Id" method="post" class="d-inline">
-                @Html.AntiForgeryToken()
-                <button type="submit" class="btn btn-warning"><i class="bi bi-send me-1"></i>Submit to Owner</button>
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Edit</a>
+            <form asp-action="SendToCustomer" asp-route-id="@Model.Id" method="post">
+                <button type="submit" class="btn btn-primary" disabled="@(expired || Model.Items.Count == 0)">Send to Customer</button>
             </form>
-        }
-
-        @if (isOwner && Model.Status == "Pending Owner Approval")
-        {
-            <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalApprove"><i class="bi bi-check-circle me-1"></i>Owner Approve</button>
-            <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#modalReject"><i class="bi bi-x-circle me-1"></i>Request Revision</button>
-        }
-
-        @if (Model.Status == "Approved by Owner")
-        {
-            <form asp-action="SendToCustomer" asp-route-id="@Model.Id" method="post" class="d-inline">
-                @Html.AntiForgeryToken()
-                <button type="submit" class="btn btn-info text-dark"><i class="bi bi-envelope me-1"></i>Mark as Sent to Customer</button>
-            </form>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalConvert"><i class="bi bi-arrow-repeat me-1"></i>Convert to Job Card</button>
-        }
-        else if (Model.Status == "Sent to Customer")
-        {
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalConvert"><i class="bi bi-arrow-repeat me-1"></i>Convert to Job Card</button>
         }
     </div>
 </div>
 
-<!-- Status Alerts -->
-@if (Model.Status == "Pending Owner Approval")
-{
-    <div class="alert alert-warning mb-4 d-print-none">
-        <i class="bi bi-clock-history me-2"></i><strong>Under Review:</strong> This quotation is waiting for Owner review and approval.
-    </div>
-}
-else if (Model.Status == "Approved by Owner" && !string.IsNullOrEmpty(Model.OwnerRemarks))
-{
-    <div class="alert alert-info mb-4 d-print-none">
-        <i class="bi bi-info-circle me-2"></i><strong>Owner Notes:</strong> @Model.OwnerRemarks
-    </div>
-}
-else if (Model.Status == "Converted")
-{
-    <div class="alert alert-success mb-4 d-print-none">
-        <i class="bi bi-check-circle-fill me-2"></i><strong>Converted:</strong> This quotation was converted to <strong>Job Card @Model.ConvertedJobCardNo</strong>.
-    </div>
-}
+<div class="dt-card p-3 mb-4 d-print-none">
+    <strong>@Model.Status</strong>
+    @if (Model.ConvertedJobCardNo != null)
+    {
+        <span class="ms-2">Job card @Model.ConvertedJobCardNo</span>
+    }
+    @if (Model.Status == "Draft" && Model.Items.Count == 0)
+    {
+        <span class="ms-2">Add at least one item before sending.</span>
+    }
+    @if (expired && Model.Status is "Draft" or "Sent")
+    {
+        <span class="ms-2 text-warning">This quotation has expired.</span>
+    }
+    @if (Model.Status == "Sent" && !customer)
+    {
+        <a class="ms-2" asp-action="Respond" asp-route-id="@Model.Id">Customer review link</a>
+    }
+    @if (customer && Model.Status == "Sent")
+    {
+        <p class="mt-2">Accepting this quotation creates a job card for the work listed below.</p>
+        <div class="d-flex gap-2">
+            <form asp-action="Accept" asp-route-id="@Model.Id" method="post">
+                <button type="submit" class="btn btn-success" disabled="@expired">Accept</button>
+            </form>
+            <form asp-action="Reject" asp-route-id="@Model.Id" method="post">
+                <button type="submit" class="btn btn-outline-danger">Reject</button>
+            </form>
+        </div>
+    }
+</div>
 
 <!-- Printable Sheet -->
 <div class="dt-card p-5 mb-4">
@@ -94,7 +83,7 @@ else if (Model.Status == "Converted")
         </div>
         <div class="col-6 text-end">
             <h6 class="text-danger text-uppercase fw-bold mb-2">Vehicle Details</h6>
-            <div class="text-white fw-bold">@Model.VehicleNo (@Model.VehicleModel)</div>
+            <div class="text-white fw-bold">@Model.VehicleNo @Model.VehicleModel</div>
             @if (Model.Mileage.HasValue) { <div class="text-secondary">Mileage: @Model.Mileage.Value.ToString("N0") km</div> }
             <div class="text-secondary mt-1"><em>Scope: @Model.CustomerRequest</em></div>
         </div>
@@ -112,11 +101,11 @@ else if (Model.Status == "Converted")
             </tr>
         </thead>
         <tbody>
-            @foreach (var p in Model.Parts)
+            @foreach (var p in Model.Items.Where(item => item.ItemType == "Part"))
             {
                 <tr>
-                    <td>@p.PartName</td>
-                    <td class="text-center">@p.Quantity</td>
+                    <td>@p.Description</td>
+                    <td class="text-center">@p.Quantity.ToString("0")</td>
                     <td class="text-end">@p.UnitPrice.ToString("N2")</td>
                     <td class="text-end">@p.LineTotal.ToString("N2")</td>
                 </tr>
@@ -136,12 +125,12 @@ else if (Model.Status == "Converted")
             </tr>
         </thead>
         <tbody>
-            @foreach (var l in Model.Labour)
+            @foreach (var l in Model.Items.Where(item => item.ItemType == "Labour"))
             {
                 <tr>
                     <td>@l.Description</td>
-                    <td class="text-center">@l.Hours.ToString("0.0")</td>
-                    <td class="text-end">@l.Rate.ToString("N2")</td>
+                    <td class="text-center">@l.Quantity.ToString("0.##")</td>
+                    <td class="text-end">@l.UnitPrice.ToString("N2")</td>
                     <td class="text-end">@l.LineTotal.ToString("N2")</td>
                 </tr>
             }
@@ -186,7 +175,7 @@ else if (Model.Status == "Converted")
     <div class="row mt-5 pt-4 border-top border-secondary text-secondary small">
         <div class="col-6">
             <strong>Notes / Warranty:</strong>
-            <p>@(string.IsNullOrWhiteSpace(Model.Notes) ? "This estimate is valid for 14 days from date of issue. Genuine parts carry manufacturer warranty." : Model.Notes)</p>
+            <p>@(string.IsNullOrWhiteSpace(Model.Notes) ? "Genuine parts carry manufacturer warranty." : Model.Notes)</p>
         </div>
         <div class="col-3 text-center">
             <div style="border-bottom: 1px dashed #777; height: 50px;"></div>
@@ -199,103 +188,48 @@ else if (Model.Status == "Converted")
     </div>
 </div>
 
-<!-- Audit Trail Tab (Demonstrates Trigger / Log Table functionality) -->
-<div class="dt-card p-4 d-print-none">
-    <h5 class="text-white mb-3"><i class="bi bi-clock-history me-2 text-danger"></i>Quotation Audit Trail (History)</h5>
-    <div class="table-responsive">
-        <table class="table dt-table table-sm align-middle mb-0">
-            <thead>
-                <tr>
-                    <th>Timestamp</th>
-                    <th>Action</th>
-                    <th>User</th>
-                    <th>Details</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var log in Model.AuditLogs.OrderByDescending(l => l.Timestamp))
-                {
+@if (!customer)
+{
+    <div class="dt-card p-4 d-print-none">
+        <h5 class="text-white mb-3">Quotation Audit Trail</h5>
+        <div class="table-responsive">
+            <table class="table dt-table table-sm align-middle mb-0">
+                <thead>
                     <tr>
-                        <td>@log.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
-                        <td><span class="badge bg-secondary">@log.Action</span></td>
-                        <td><strong>@log.ChangedBy</strong></td>
-                        <td class="text-secondary">@log.Details</td>
+                        <th>Time (UTC)</th>
+                        <th>User</th>
+                        <th>Action</th>
+                        <th>Status</th>
+                        <th>Total (LKR)</th>
+                        <th>Job card</th>
                     </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-</div>
-
-<!-- Modal: Owner Approve -->
-<div class="modal fade" id="modalApprove" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content bg-dark border-secondary text-white">
-            <form asp-action="OwnerApprove" asp-route-id="@Model.Id" method="post">
-                @Html.AntiForgeryToken()
-                <div class="modal-header border-secondary">
-                    <h5 class="modal-title">Approve Quotation @Model.QuoteNo</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <p>Are you sure you want to approve this quotation of <strong>LKR @Model.GrandTotal.ToString("N2")</strong>?</p>
-                    <label class="form-label text-secondary">Owner Remarks (Optional)</label>
-                    <textarea name="remarks" class="form-control" rows="2" placeholder="e.g. Approved with standard margin"></textarea>
-                </div>
-                <div class="modal-footer border-secondary">
-                    <button type="button" class="btn btn-outline-dt" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-success">Confirm Approval</button>
-                </div>
-            </form>
+                </thead>
+                <tbody>
+                    @foreach (var log in Model.Audit)
+                    {
+                        <tr>
+                            <td>@log.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td>@log.ActorUsername</td>
+                            <td>@log.Action</td>
+                            <td>
+                                @if (log.OldStatus != null && log.OldStatus != log.NewStatus)
+                                {
+                                    <span>@log.OldStatus → </span>
+                                }
+                                @log.NewStatus
+                            </td>
+                            <td>
+                                @if (log.OldGrandTotal.HasValue && log.OldGrandTotal != log.NewGrandTotal)
+                                {
+                                    <span>@log.OldGrandTotal.Value.ToString("N2") → </span>
+                                }
+                                @log.NewGrandTotal.ToString("N2")
+                            </td>
+                            <td>@(log.NewJobCardId.HasValue ? Model.ConvertedJobCardNo : "")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
         </div>
     </div>
-</div>
-
-<!-- Modal: Owner Request Revision -->
-<div class="modal fade" id="modalReject" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content bg-dark border-secondary text-white">
-            <form asp-action="OwnerReject" asp-route-id="@Model.Id" method="post">
-                @Html.AntiForgeryToken()
-                <div class="modal-header border-secondary">
-                    <h5 class="modal-title">Request Revision</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <label class="form-label text-secondary">Reason for Revision (Required)</label>
-                    <textarea name="remarks" class="form-control" rows="3" required placeholder="Specify what needs to change in pricing or labor hours..."></textarea>
-                </div>
-                <div class="modal-footer border-secondary">
-                    <button type="button" class="btn btn-outline-dt" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-danger">Send Back to Front Desk</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- Modal: Convert to Job Card -->
-<div class="modal fade" id="modalConvert" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content bg-dark border-secondary text-white">
-            <form asp-action="ConvertToJobCard" asp-route-id="@Model.Id" method="post">
-                @Html.AntiForgeryToken()
-                <div class="modal-header border-secondary">
-                    <h5 class="modal-title">Convert to Active Job Card</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <p>This will convert <strong>@Model.QuoteNo</strong> into a live job card and transfer all parts and labour items to the workshop floor.</p>
-                    <label class="form-label text-secondary">Assign Lead Mechanic</label>
-                    <select name="mechanic" class="form-select" asp-items="ViewBag.Mechanics" required>
-                        <option value="">-- Select Mechanic --</option>
-                    </select>
-                </div>
-                <div class="modal-footer border-secondary">
-                    <button type="button" class="btn btn-outline-dt" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Create Job Card</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+}

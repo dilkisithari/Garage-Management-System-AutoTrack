@@ -1,10 +1,14 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace AutoTrack.Models;
 
 public class QuotationViewModel
 {
     public int Id { get; set; }
+    public string CustomerId { get; set; } = "";
+    public int VehicleId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
     public string QuoteNo { get; set; } = "";
 
     [Required(ErrorMessage = "Enter the vehicle registration number.")]
@@ -12,10 +16,8 @@ public class QuotationViewModel
     [Display(Name = "Vehicle Reg No.")]
     public string VehicleNo { get; set; } = "";
 
-    [Required(ErrorMessage = "Enter the vehicle make and model.")]
-    [StringLength(80)]
     [Display(Name = "Make & Model")]
-    public string VehicleModel { get; set; } = "";
+    public string? VehicleModel { get; set; } = "";
 
     [Display(Name = "Current Mileage (km)")]
     public int? Mileage { get; set; }
@@ -25,10 +27,9 @@ public class QuotationViewModel
     [Display(Name = "Customer Name")]
     public string CustomerName { get; set; } = "";
 
-    [Required(ErrorMessage = "Enter customer phone number.")]
     [Phone]
     [Display(Name = "Phone Number")]
-    public string CustomerPhone { get; set; } = "";
+    public string? CustomerPhone { get; set; } = "";
 
     [EmailAddress]
     [Display(Name = "Email Address")]
@@ -39,12 +40,12 @@ public class QuotationViewModel
     [Display(Name = "Work Scope / Request")]
     public string CustomerRequest { get; set; } = "";
 
-    // Draft | Pending Owner Approval | Approved by Owner | Revision Requested | Sent to Customer | Converted
     public string Status { get; set; } = "Draft";
 
     [DataType(DataType.Date)]
     [DisplayFormat(DataFormatString = "{0:yyyy-MM-dd}", ApplyFormatInEditMode = true)]
     [Display(Name = "Date Created")]
+    [JsonPropertyName("createdAt")]
     public DateTime DateCreated { get; set; } = DateTime.Today;
 
     [DataType(DataType.Date)]
@@ -55,33 +56,16 @@ public class QuotationViewModel
     [StringLength(500)]
     public string? Notes { get; set; }
 
-    // Owner Approval properties
-    public string? OwnerRemarks { get; set; }
-    public DateTime? OwnerApprovedDate { get; set; }
-    public string? ApprovedBy { get; set; }
-
     // Job Card reference once converted
+    public int? ConvertedJobCardId { get; set; }
     public string? ConvertedJobCardNo { get; set; }
 
-    // Line items
-    public List<QuotationPartItem> Parts { get; set; } = new();
-    public List<QuotationLabourItem> Labour { get; set; } = new();
-
-    // Financial calculations
-    [Display(Name = "Discount (%)")]
-    [Range(0, 100)]
-    public decimal DiscountPercent { get; set; } = 0;
-
-    [Display(Name = "Include VAT (18%)")]
-    public bool IncludeVat { get; set; } = false;
-    public decimal PartsSubtotal => Parts.Sum(p => p.LineTotal);
-    public decimal LabourSubtotal => Labour.Sum(l => l.LineTotal);
-    public decimal NetSubtotal => PartsSubtotal + LabourSubtotal;
-    public decimal DiscountAmount => Math.Round(NetSubtotal * (DiscountPercent / 100m), 2);
-    public decimal AfterDiscount => NetSubtotal - DiscountAmount;
-    public decimal VatAmount => IncludeVat ? Math.Round(AfterDiscount * 0.18m, 2) : 0m;
-    public decimal GrandTotal => AfterDiscount + VatAmount;
-
-    // Audit log trail
-    public List<QuotationAuditItem> AuditLogs { get; set; } = new();
+    public decimal DiscountPercent { get; set; }
+    public bool IncludeVat { get; set; }
+    public decimal PartsSubtotal { get; private set; }
+    public decimal LabourSubtotal { get; private set; }
+    public decimal NetSubtotal { get; private set; }
+    public decimal DiscountAmount { get; private set; }
+    public decimal VatAmount { get; private set; }
+    public decimal GrandTotal { get; private set; }
 }
