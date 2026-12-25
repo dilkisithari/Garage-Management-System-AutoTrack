@@ -22,6 +22,7 @@ public static class MockQuotationData
     {
         lock (Sync)
         {
+            quote.CalculateMockTotals();
             if (quote.Id == 0)
             {
                 quote.Id = Quotations.Count == 0 ? 1 : Quotations.Max(q => q.Id) + 1;
@@ -181,7 +182,7 @@ public static class MockQuotationData
     private static List<QuotationViewModel> Seed()
     {
         var today = DateTime.Today;
-        return new List<QuotationViewModel>
+        var quotes = new List<QuotationViewModel>
         {
             new()
             {
@@ -241,5 +242,8 @@ public static class MockQuotationData
                 }
             }
         };
+        foreach (var quote in quotes)
+            quote.CalculateMockTotals();
+        return quotes;
     }
 }

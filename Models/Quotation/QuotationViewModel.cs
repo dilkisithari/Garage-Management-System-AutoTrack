@@ -1,10 +1,14 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace AutoTrack.Models;
 
 public class QuotationViewModel
 {
     public int Id { get; set; }
+    public string CustomerId { get; set; } = "";
+    public int VehicleId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
     public string QuoteNo { get; set; } = "";
 
     [Required(ErrorMessage = "Enter the vehicle registration number.")]
@@ -39,12 +43,12 @@ public class QuotationViewModel
     [Display(Name = "Work Scope / Request")]
     public string CustomerRequest { get; set; } = "";
 
-    // Draft | Pending Owner Approval | Approved by Owner | Revision Requested | Sent to Customer | Converted
     public string Status { get; set; } = "Draft";
 
     [DataType(DataType.Date)]
     [DisplayFormat(DataFormatString = "{0:yyyy-MM-dd}", ApplyFormatInEditMode = true)]
     [Display(Name = "Date Created")]
+    [JsonPropertyName("createdAt")]
     public DateTime DateCreated { get; set; } = DateTime.Today;
 
     [DataType(DataType.Date)]
@@ -56,15 +60,21 @@ public class QuotationViewModel
     public string? Notes { get; set; }
 
     // Owner Approval properties
+    [JsonIgnore]
     public string? OwnerRemarks { get; set; }
+    [JsonIgnore]
     public DateTime? OwnerApprovedDate { get; set; }
+    [JsonIgnore]
     public string? ApprovedBy { get; set; }
 
     // Job Card reference once converted
+    public int? ConvertedJobCardId { get; set; }
     public string? ConvertedJobCardNo { get; set; }
 
     // Line items
+    [JsonIgnore]
     public List<QuotationPartItem> Parts { get; set; } = new();
+    [JsonIgnore]
     public List<QuotationLabourItem> Labour { get; set; } = new();
 
     // Financial calculations
@@ -74,14 +84,25 @@ public class QuotationViewModel
 
     [Display(Name = "Include VAT (18%)")]
     public bool IncludeVat { get; set; } = false;
-    public decimal PartsSubtotal => Parts.Sum(p => p.LineTotal);
-    public decimal LabourSubtotal => Labour.Sum(l => l.LineTotal);
-    public decimal NetSubtotal => PartsSubtotal + LabourSubtotal;
-    public decimal DiscountAmount => Math.Round(NetSubtotal * (DiscountPercent / 100m), 2);
-    public decimal AfterDiscount => NetSubtotal - DiscountAmount;
-    public decimal VatAmount => IncludeVat ? Math.Round(AfterDiscount * 0.18m, 2) : 0m;
-    public decimal GrandTotal => AfterDiscount + VatAmount;
+    public decimal PartsSubtotal { get; private set; }
+    public decimal LabourSubtotal { get; private set; }
+    public decimal NetSubtotal { get; private set; }
+    public decimal DiscountAmount { get; private set; }
+    public decimal VatAmount { get; private set; }
+    public decimal GrandTotal { get; private set; }
 
-    // Audit log trail
+    [JsonIgnore]
     public List<QuotationAuditItem> AuditLogs { get; set; } = new();
+
+    // SQL Server supplies the API totals. Only the mock store calculates them locally.
+    internal void CalculateMockTotals()
+    {
+        PartsSubtotal = Parts.Sum(p => p.LineTotal);
+        LabourSubtotal = Labour.Sum(l => l.LineTotal);
+        NetSubtotal = PartsSubtotal + LabourSubtotal;
+        DiscountAmount = Math.Round(NetSubtotal * (DiscountPercent / 100m), 2);
+        var afterDiscount = NetSubtotal - DiscountAmount;
+        VatAmount = IncludeVat ? Math.Round(afterDiscount * 0.18m, 2) : 0m;
+        GrandTotal = afterDiscount + VatAmount;
+    }
 }

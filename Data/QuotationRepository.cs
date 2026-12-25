@@ -1,0 +1,125 @@
+using System.Data;
+using AutoTrack.Models;
+using AutoTrack.Models.Quotation;
+using Dapper;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+namespace AutoTrack.Data;
+
+public sealed class QuotationRepository(AutoTrackDbContext db)
+{
+    private readonly IDbConnection connection = db.Database.GetDbConnection();
+
+    private const string Summary = """
+        SELECT Id, QuoteNo, CustomerId, CustomerName, CustomerEmail, CustomerPhone,
+               VehicleId, VehicleNo, VehicleModel, CustomerRequest, Mileage, Notes,
+               Status, CreatedAt AS DateCreated, ExpiryDate, DiscountPercent, IncludeVat, PartsSubtotal,
+               LabourSubtotal, NetSubtotal, DiscountAmount, VatAmount, GrandTotal,
+               RowVer AS RowVersion, ConvertedJobCardId, ConvertedJobCardNo
+        FROM dbo.vw_QuotationSummary
+        WHERE (@CustomerId IS NULL OR (CustomerId = @CustomerId AND Status <> N'Draft'))
+        """;
+
+    public async Task<List<QuotationViewModel>> ListAsync(QuotationSearch filter, string? customerId)
+    {
+        var rows = await connection.QueryAsync<QuotationViewModel>(Summary + """
+
+            AND (@Status IS NULL OR Status = @Status)
+            AND (@Search IS NULL OR CHARINDEX(@Search, QuoteNo) > 0
+                 OR CHARINDEX(@Search, VehicleNo) > 0 OR CHARINDEX(@Search, CustomerName) > 0)
+            ORDER BY CreatedAt DESC, Id DESC;
+            """, new { CustomerId = customerId, filter.Status, Search = filter.Search?.Trim() });
+        return rows.AsList();
+    }
+
+    public async Task<QuotationDetail?> GetAsync(int id, string? customerId)
+    {
+        // Keep the header and its lines consistent while a staff member edits a draft.
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead);
+        var tx = transaction.GetDbTransaction();
+        var quote = await connection.QuerySingleOrDefaultAsync<QuotationDetail>(
+            Summary + " AND Id = @Id", new { Id = id, CustomerId = customerId }, tx);
+        if (quote == null) return null;
+
+        quote.Items = (await connection.QueryAsync<QuotationLine>("""
+            SELECT LineNumber, ItemType, Description, Quantity, UnitPrice, LineTotal
+            FROM dbo.QUOTATION_ITEM WHERE QuotationId = @Id ORDER BY LineNumber;
+            """, new { Id = id }, tx)).AsList();
+
+        if (customerId == null)
+        {
+            quote.Audit = (await connection.QueryAsync<QuotationAuditEntry>("""
+                SELECT OccurredAt, ActorUsername, Action, OldStatus, NewStatus, OldGrandTotal,
+                       NewGrandTotal, OldJobCardId, NewJobCardId
+                FROM dbo.vw_QuotationAudit WHERE QuotationId = @Id ORDER BY AuditId DESC;
+                """, new { Id = id }, tx)).AsList();
+        }
+
+        await transaction.CommitAsync();
+        return quote;
+    }
+
+    public async Task<List<QuotationCustomer>> CustomersAsync()
+    {
+        var rows = await connection.QueryAsync<QuotationCustomer>("""
+            SELECT u.Id, u.FullName, u.Email
+            FROM dbo.USER_ACCOUNT AS u
+            INNER JOIN dbo.AspNetUserRoles AS ur ON ur.UserId = u.Id
+            INNER JOIN dbo.AspNetRoles AS r ON r.Id = ur.RoleId
+            WHERE u.IsActive = 1 AND r.NormalizedName = N'CUSTOMER'
+            ORDER BY u.FullName, u.Id;
+            """);
+        return rows.AsList();
+    }
+
+    public async Task<List<QuotationVehicle>> VehiclesAsync(string customerId)
+    {
+        var rows = await connection.QueryAsync<QuotationVehicle>("""
+            SELECT v.Id, v.VehicleNo, v.Model
+            FROM dbo.CUSTOMER_VEHICLE AS v
+            INNER JOIN dbo.USER_ACCOUNT AS u ON u.Id = v.CustomerId
+            INNER JOIN dbo.AspNetUserRoles AS ur ON ur.UserId = u.Id
+            INNER JOIN dbo.AspNetRoles AS r ON r.Id = ur.RoleId
+            WHERE v.CustomerId = @CustomerId AND u.IsActive = 1 AND r.NormalizedName = N'CUSTOMER'
+            ORDER BY v.VehicleNo;
+            """, new { CustomerId = customerId });
+        return rows.AsList();
+    }
+
+    public async Task<int> SaveAsync(int? id, QuotationSaveRequest request)
+    {
+        using var items = new DataTable();
+        items.Columns.Add("LineNumber", typeof(int));
+        items.Columns.Add("ItemType", typeof(string));
+        items.Columns.Add("Description", typeof(string));
+        items.Columns.Add("Quantity", typeof(decimal));
+        items.Columns.Add("UnitPrice", typeof(decimal));
+        foreach (var line in request.Items)
+            items.Rows.Add(items.Rows.Count + 1, line.ItemType, line.Description.Trim(), line.Quantity, line.UnitPrice);
+
+        return await connection.QuerySingleAsync<int>("dbo.SaveQuotation", new
+        {
+            QuotationId = id,
+            ExpectedRowVer = request.RowVersion,
+            request.CustomerId,
+            request.VehicleId,
+            CustomerRequest = request.CustomerRequest.Trim(),
+            request.Mileage,
+            request.Notes,
+            ExpiryDate = request.ExpiryDate.Date,
+            request.DiscountPercent,
+            request.IncludeVat,
+            Items = items.AsTableValuedParameter("dbo.QuotationItemInput")
+        }, commandType: CommandType.StoredProcedure);
+    }
+
+    public Task SendAsync(int id) =>
+        connection.ExecuteAsync("dbo.SendQuotation", new { QuotationId = id },
+            commandType: CommandType.StoredProcedure);
+
+    public Task<QuotationDecision> RespondAsync(int id, string customerId, bool accept) =>
+        connection.QuerySingleAsync<QuotationDecision>("dbo.RespondToQuotation",
+            new { QuotationId = id, CustomerId = customerId, Accept = accept },
+            commandType: CommandType.StoredProcedure);
+}
