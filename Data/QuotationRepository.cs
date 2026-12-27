@@ -67,6 +67,28 @@ public sealed class QuotationRepository(AutoTrackDbContext db)
         return quote;
     }
 
+    public async Task<List<QuotationMonthlyReport>> MonthlyReportAsync(DateTime firstMonth)
+    {
+        // Keep empty months in the dashboard series. An unanswered month has no acceptance rate.
+        var rows = await connection.QueryAsync<QuotationMonthlyReport>("""
+            WITH Months AS
+            (
+                SELECT DATEADD(month, n, DATEFROMPARTS(@FirstYear, @FirstMonth, 1)) AS MonthStart
+                FROM (VALUES (0), (1), (2), (3), (4), (5), (6), (7), (8), (9), (10), (11)) AS monthNumbers(n)
+            )
+            SELECT CONVERT(char(7), m.MonthStart, 126) AS Month,
+                   COALESCE(s.QuotationCount, 0) AS QuotationCount,
+                   COALESCE(s.AcceptedCount, 0) AS AcceptedCount,
+                   COALESCE(s.RejectedCount, 0) AS RejectedCount,
+                   COALESCE(s.QuotedValue, 0) AS TotalQuotedValue,
+                   s.AcceptanceRatePercent
+            FROM Months AS m
+            LEFT JOIN dbo.vw_QuotationMonthlyStats AS s ON s.MonthStart = m.MonthStart
+            ORDER BY m.MonthStart;
+            """, new { FirstYear = firstMonth.Year, FirstMonth = firstMonth.Month });
+        return rows.AsList();
+    }
+
     public async Task<List<QuotationRevisionSummary>> RevisionsAsync(int id)
     {
         var rows = await connection.QueryAsync<QuotationRevisionSummary>("""

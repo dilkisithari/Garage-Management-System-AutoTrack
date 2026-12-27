@@ -20,7 +20,7 @@ Wait for the app to listen on `https://localhost:7020`. The startup runner insta
 1. Open the Postman desktop app. Choose **Import** and select [Option5-Quotations.postman_collection.json](../Tests/Option5-Quotations.postman_collection.json).
 2. Open **AutoTrack | Option 5 quotations** and select **Variables**. Set the local value of `ownerPassword` to the demo password. The defaults are `owner@example.test` and `https://localhost:7020`. If you started the demo on a different local port, update `baseUrl` without a trailing slash. Save the local values.
 3. Select **Run collection**. Keep all four folders selected in order, set **Iterations** to **1**, and keep cookies enabled. Run the collection. The sign-ins and security tokens are handled automatically.
-4. Open the results and expand **Accept and create a job card** and **Repeat Accept and check the same job card**. Both requests should return the same job number and ID. A complete run executes **43 requests and 70 checks**.
+4. Open the results and expand **Accept and create a job card** and **Repeat Accept and check the same job card**. Both requests should return the same job number and ID. A complete run executes **46 requests and 74 checks**.
 
 Owner and Front Desk can call `GET /api/quotations/prices?search=filter` to find active parts by code or name. Omit `search` to list all active parts. Each result includes `id`, `code`, `name`, `unitPrice` and the hourly `labourRate` in LKR. The rate is `null` until entered in the parts form. The collection checks the initial inventory, so restart the app before running it after a parts edit.
 
@@ -116,7 +116,24 @@ ORDER BY MonthStart DESC;
 
 The rollback query should show **Sent** with a null job number. The workflow test also checks that the customer has no extra job card after the failure.
 
-The monthly view groups quotations by their creation month and uses the current status of each quotation. The acceptance rate is accepted divided by accepted plus rejected, expressed as a percentage. Months with no answered quotations return a null rate.
+### Monthly report for the Option 10 dashboard
+
+With an Owner session, call `GET /api/quotations/reports/monthly` for the last 12 months including the current UTC month. Use `?year=2026` for January through December of a specific year. The API returns 12 rows in chronological order. A year outside 1–9999 returns HTTP 400. A signed-out caller receives 401 and other roles receive 403.
+
+The dashboard can use `month` as the chart label. For example, a month with one accepted and one rejected quotation could look like this.
+
+```json
+{
+  "month": "2026-12",
+  "quotationCount": 2,
+  "acceptedCount": 1,
+  "rejectedCount": 1,
+  "totalQuotedValue": 504.12,
+  "acceptanceRatePercent": 50.00
+}
+```
+
+The SQL view groups quotations by UTC creation month and uses their current status. The total quoted value in LKR sums the current grand totals of all quotations, including drafts, sent, expired and rejected quotations. Each quotation contributes once, regardless of its revision count. The acceptance rate is 100 × accepted ÷ (accepted + rejected), rounded to two decimal places. Months with no answers return a null rate. Empty months have zero counts and value.
 
 ## 6. What to point out
 

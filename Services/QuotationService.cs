@@ -18,6 +18,15 @@ public sealed class QuotationService(AutoTrackDbContext db)
     public Task<QuotationDetail?> GetAsync(int id, ClaimsPrincipal user) =>
         repository.GetAsync(id, CustomerScope(user));
 
+    public Task<List<QuotationMonthlyReport>> MonthlyReportAsync(int? year)
+    {
+        var today = DateTime.UtcNow;
+        var firstMonth = year.HasValue
+            ? new DateTime(year.Value, 1, 1)
+            : new DateTime(today.Year, today.Month, 1).AddMonths(-11);
+        return repository.MonthlyReportAsync(firstMonth);
+    }
+
     public Task<List<QuotationRevisionSummary>> RevisionsAsync(int id) => repository.RevisionsAsync(id);
 
     public Task<QuotationRevision?> RevisionAsync(int id, int version) => repository.RevisionAsync(id, version);

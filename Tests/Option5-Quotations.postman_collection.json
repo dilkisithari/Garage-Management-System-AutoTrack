@@ -616,6 +616,26 @@
           ]
         },
         {
+          "name": "Front Desk cannot view the monthly report",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/quotations/reports/monthly"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Only the Owner can read monthly totals\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Find the active customer",
           "request": {
             "method": "GET",
@@ -753,6 +773,8 @@
                   "        pm.expect(quote.grandTotal).to.eql(225.51);",
                   "        pm.expect(quote.items).to.have.lengthOf(2);",
                   "    });",
+                  "    pm.variables.set(\"reportMonth\", quote.createdAt.slice(0, 7));",
+                  "    pm.variables.set(\"reportYear\", quote.createdAt.slice(0, 4));",
                   "    pm.variables.set(\"quoteId\", quote.id);",
                   "    pm.variables.set(\"rowVersion\", quote.rowVersion);",
                   "}"
@@ -1079,6 +1101,26 @@
                   "    });",
                   "    pm.variables.set(\"csrf\", token);",
                   "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer cannot view the monthly report",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/quotations/reports/monthly"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Customers cannot see garage-wide figures\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
                 ]
               }
             }
@@ -1582,6 +1624,40 @@
                   "        pm.expect(linked[0].actorUsername).to.eql(pm.variables.get(\"customerEmail\"));",
                   "    });",
                   "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check the Owner's monthly quotation report",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/quotations/reports/monthly?year={{reportYear}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"The report includes all 12 months in order\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const months = pm.response.json();",
+                  "    pm.expect(months).to.have.lengthOf(12);",
+                  "    months.forEach((row, index) => {",
+                  "        pm.expect(row.month).to.eql(pm.variables.get(\"reportYear\") + \"-\" + String(index + 1).padStart(2, \"0\"));",
+                  "        if (row.quotationCount === 0) pm.expect(row.totalQuotedValue).to.eql(0);",
+                  "        if (row.acceptedCount + row.rejectedCount === 0) pm.expect(row.acceptanceRatePercent).to.be.null;",
+                  "    });",
+                  "});",
+                  "pm.test(\"The saved total and customer decisions are included\", function () {",
+                  "    const row = pm.response.json().find(m => m.month === pm.variables.get(\"reportMonth\"));",
+                  "    pm.expect(row.totalQuotedValue).to.be.at.least(278.61);",
+                  "    pm.expect(row.acceptedCount).to.be.at.least(1);",
+                  "    const rate = 100 * row.acceptedCount / (row.acceptedCount + row.rejectedCount);",
+                  "    pm.expect(row.acceptanceRatePercent).to.be.closeTo(rate, 0.00501);",
+                  "});"
                 ]
               }
             }

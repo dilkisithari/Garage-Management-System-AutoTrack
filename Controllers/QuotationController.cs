@@ -32,6 +32,13 @@ public class QuotationController(AutoTrackDbContext db) : ControllerBase
         return quote == null ? NotFound() : Ok(quote);
     }
 
+    [HttpGet("reports/monthly")]
+    [AuthorizeRoles(AppRoles.Owner)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<List<QuotationMonthlyReport>>> MonthlyReport(
+        [FromQuery, Range(1, 9999)] int? year) =>
+        Ok(await service.MonthlyReportAsync(year));
+
     [HttpGet("{id:int}/revisions")]
     [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
     public async Task<ActionResult<List<QuotationRevisionSummary>>> Revisions(int id)
