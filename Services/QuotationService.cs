@@ -46,6 +46,15 @@ public sealed class QuotationService(AutoTrackDbContext db)
             ?? throw new InvalidOperationException("The saved quotation could not be loaded.");
     }
 
+    public Task ApproveDiscountAsync(int id, ClaimsPrincipal user, QuotationDiscountApprovalRequest request)
+    {
+        var ownerId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!user.IsInRole(AppRoles.Owner) || string.IsNullOrWhiteSpace(ownerId))
+            throw new UnauthorizedAccessException();
+
+        return repository.ApproveDiscountAsync(id, ownerId, request.RowVersion);
+    }
+
     public Task SendAsync(int id) => repository.SendAsync(id);
 
     public Task<QuotationDecision> RespondAsync(int id, ClaimsPrincipal user, bool accept) =>

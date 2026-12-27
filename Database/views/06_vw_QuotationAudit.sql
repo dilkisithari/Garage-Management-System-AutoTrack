@@ -7,6 +7,8 @@ SELECT audit.Id AS AuditId, audit.OccurredAt, audit.ActorUsername, audit.Action,
        JSON_VALUE(snapshot.CurrentValues, '$.Status') AS NewStatus,
        TRY_CONVERT(decimal(18,2), JSON_VALUE(snapshot.PreviousValues, '$.GrandTotal')) AS OldGrandTotal,
        TRY_CONVERT(decimal(18,2), JSON_VALUE(snapshot.CurrentValues, '$.GrandTotal')) AS NewGrandTotal,
+       TRY_CONVERT(datetime2, JSON_VALUE(snapshot.PreviousValues, '$.DiscountApprovedAt')) AS OldDiscountApprovedAt,
+       TRY_CONVERT(datetime2, JSON_VALUE(snapshot.CurrentValues, '$.DiscountApprovedAt')) AS NewDiscountApprovedAt,
        TRY_CONVERT(int, JSON_VALUE(snapshot.PreviousValues, '$.ConvertedJobCardId')) AS OldJobCardId,
        TRY_CONVERT(int, JSON_VALUE(snapshot.CurrentValues, '$.ConvertedJobCardId')) AS NewJobCardId
 FROM dbo.AUDIT_LOG AS audit

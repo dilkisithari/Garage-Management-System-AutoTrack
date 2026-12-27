@@ -62,6 +62,8 @@ public class QuotationViewModel
     public string? ConvertedJobCardNo { get; set; }
 
     public decimal DiscountPercent { get; set; }
+    public DateTime? DiscountApprovedAt { get; set; }
+    public bool NeedsDiscountApproval => DiscountPercent > 10 && DiscountApprovedAt == null;
     public bool IncludeVat { get; set; }
     public decimal PartsSubtotal { get; private set; }
     public decimal LabourSubtotal { get; private set; }

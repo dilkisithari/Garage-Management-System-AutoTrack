@@ -62,6 +62,14 @@ public class QuotationController(AutoTrackDbContext db) : ControllerBase
     public async Task<ActionResult<QuotationDetail>> Edit(int id, QuotationSaveRequest request) =>
         Ok(await service.SaveAsync(id, request));
 
+    [HttpPost("{id:int}/approve-discount")]
+    [AuthorizeRoles(AppRoles.Owner)]
+    public async Task<IActionResult> ApproveDiscount(int id, QuotationDiscountApprovalRequest request)
+    {
+        await service.ApproveDiscountAsync(id, User, request);
+        return NoContent();
+    }
+
     [HttpPost("{id:int}/send")]
     [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
     public async Task<IActionResult> Send(int id)
@@ -87,7 +95,7 @@ internal sealed class QuotationExceptionFilterAttribute : ExceptionFilterAttribu
     {
         context.Result = context.Exception switch
         {
-            UnauthorizedAccessException => new ForbidResult(),
+            UnauthorizedAccessException or SqlException { Number: 51006 } => new ForbidResult(),
             ValidationException error => Problem(400, error.Message),
             SqlException { Number: 51001 } => new NotFoundResult(),
             SqlException { Number: 51002 or 51003 } error => Problem(409, error.Message),

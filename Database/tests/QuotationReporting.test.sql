@@ -42,6 +42,7 @@ BEGIN TRY
 
     IF HAS_PERMS_BY_NAME(N'dbo.QUOTATION', N'OBJECT', N'SELECT') <> 0
         OR HAS_PERMS_BY_NAME(N'dbo.QUOTATION_ITEM', N'OBJECT', N'UPDATE') <> 0
+        OR HAS_PERMS_BY_NAME(N'dbo.ApproveQuotationDiscount', N'OBJECT', N'EXECUTE') <> 0
         OR HAS_PERMS_BY_NAME(N'dbo.vw_QuotationMonthlyStats', N'OBJECT', N'SELECT') <> 0
         THROW 51992, 'Front desk has excessive database permissions.', 1;
 
@@ -69,6 +70,7 @@ BEGIN TRY
     EXECUTE AS USER = N'zz_quote_test_customer';
     SET @Impersonating = 1;
     IF HAS_PERMS_BY_NAME(N'dbo.vw_QuotationSummary', N'OBJECT', N'SELECT') <> 0
+        OR HAS_PERMS_BY_NAME(N'dbo.ApproveQuotationDiscount', N'OBJECT', N'EXECUTE') <> 0
         OR HAS_PERMS_BY_NAME(N'dbo.vw_QuotationAudit', N'OBJECT', N'SELECT') <> 0
         OR HAS_PERMS_BY_NAME(N'dbo.RespondToQuotation', N'OBJECT', N'EXECUTE') <> 0
         OR HAS_PERMS_BY_NAME(N'dbo.ConvertQuotationToJobCard', N'OBJECT', N'EXECUTE') <> 0
@@ -93,6 +95,8 @@ BEGIN TRY
 
     EXECUTE AS USER = N'zz_quote_test_owner';
     SET @Impersonating = 1;
+    IF HAS_PERMS_BY_NAME(N'dbo.ApproveQuotationDiscount', N'OBJECT', N'EXECUTE') <> 1
+        THROW 51992, 'The Owner cannot approve discounts.', 1;
     IF NOT EXISTS (SELECT 1 FROM dbo.vw_QuotationMonthlyStats WHERE MonthStart = @MonthStart
                    AND QuotationCount = @BeforeCount + 1 AND AcceptedCount = @BeforeAccepted + 1
                    AND AcceptedValue = @BeforeValue + 175)

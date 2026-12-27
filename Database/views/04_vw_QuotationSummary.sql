@@ -7,7 +7,7 @@ SELECT q.Id, q.QuoteNo, q.CustomerId, q.VehicleId,
        vehicle.VehicleNo, vehicle.Model AS VehicleModel,
        q.CustomerRequest, q.Mileage, q.Notes, q.Status, q.CreatedAt,
        CONVERT(date, q.ExpiresAt) AS ExpiryDate, q.ExpiresAt,
-       q.DiscountPercent, q.IncludeVat, q.PartsSubtotal, q.LabourSubtotal,
+       q.DiscountPercent, q.DiscountApprovedAt, q.IncludeVat, q.PartsSubtotal, q.LabourSubtotal,
        q.NetSubtotal, q.DiscountAmount, q.VatAmount, q.GrandTotal, q.RowVer,
        q.ConvertedJobCardId, job.JobNo AS ConvertedJobCardNo
 FROM dbo.QUOTATION AS q

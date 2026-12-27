@@ -88,6 +88,10 @@
                                 "Accepted" => "bg-success", "Rejected" => "bg-danger",
                                 "Sent" => "bg-primary", "Expired" => "bg-warning text-dark", _ => "bg-secondary"
                             })">@q.Status</span>
+                            @if (!customer && q.NeedsDiscountApproval && q.Status is "Draft" or "Sent")
+                            {
+                                <div class="small text-warning mt-1">Awaiting Owner approval</div>
+                            }
                             @if (q.ConvertedJobCardNo != null)
                             {
                                 <div class="small mt-1">Job card @q.ConvertedJobCardNo</div>

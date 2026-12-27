@@ -71,3 +71,9 @@ IF COL_LENGTH(N'dbo.QUOTATION', N'ExpiresAt') IS NULL
               THEN DATEADD(day, 1, CONVERT(datetime2, ExpiryDate))
               ELSE DATEADD(day, 14, CreatedAt) END) PERSISTED;
 GO
+
+IF COL_LENGTH(N'dbo.QUOTATION', N'DiscountApprovedById') IS NULL
+    ALTER TABLE dbo.QUOTATION ADD DiscountApprovedById nvarchar(450) NULL
+        CONSTRAINT FK_QUOTATION_DiscountOwner REFERENCES dbo.USER_ACCOUNT (Id),
+        DiscountApprovedAt datetime2 NULL;
+GO

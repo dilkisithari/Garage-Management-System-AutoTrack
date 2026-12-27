@@ -52,13 +52,14 @@ In the quotation builder, enter a part code or name and click **Look up part pri
 
 ## 4. Run the SQL tests
 
-In a second Command Prompt, run the four test scripts from the repository root.
+In a second Command Prompt, run the five test scripts from the repository root.
 
 ```bat
 sqlcmd -S "(localdb)\MSSQLLocalDB" -E -d AutoTrack_QuotationTest_Demo -I -b -i Database/tests/QuotationSchema.test.sql
 sqlcmd -S "(localdb)\MSSQLLocalDB" -E -d AutoTrack_QuotationTest_Demo -I -b -i Database/tests/QuotationWorkflow.test.sql
 sqlcmd -S "(localdb)\MSSQLLocalDB" -E -d AutoTrack_QuotationTest_Demo -I -b -i Database/tests/QuotationReporting.test.sql
 sqlcmd -S "(localdb)\MSSQLLocalDB" -E -d AutoTrack_QuotationTest_Demo -I -b -i Database/tests/QuotationExpiry.test.sql
+sqlcmd -S "(localdb)\MSSQLLocalDB" -E -d AutoTrack_QuotationTest_Demo -I -b -i Database/tests/QuotationDiscount.test.sql
 ```
 
 The workflow test leaves example rows that you can query. Its failure case throws during the part copy, after the job header insert. The quotation stays **Sent** and the new job disappears when the transaction rolls back. The reporting test rolls back its own fixtures after checking the trigger, views, and SQL role permissions.
@@ -118,6 +119,9 @@ The rollback query should show **Sent** with a null job number. The workflow tes
 The monthly view groups quotations by their creation month and uses the current status of each quotation. The acceptance rate is accepted divided by accepted plus rejected, expressed as a percentage. Months with no answered quotations return a null rate.
 
 ## 6. What to point out
+
+- **Discount approval.** Save a draft with a 10.01% discount. FrontDesk can see that approval is pending, and Send is disabled. Sign in as Owner, open the draft and click **Approve discount**. The audit shows the Owner and approval time. Edit the draft to see the approval clear, then approve it again before sending. Exactly 10% needs no approval.
+- **API and SQL enforcement.** The Owner calls `POST /api/quotations/{id}/approve-discount` with the current `rowVersion` from the quotation details as a Base64 string in the JSON body. The API takes the approver ID from the login. An unauthorized role gets HTTP 403. A stale approval or an unapproved send returns HTTP 409. The SQL procedure checks the version, and `trg_QuotationDiscountApproval` validates the active Owner and blocks direct unapproved changes to Sent or Accepted.
 
 - **Expiry.** New quotations expire exactly 14 days after creation in UTC. Edits keep the original deadline. The procedure `dbo.ExpireQuotations` marks overdue Sent quotations as Expired at startup and when the application loads quotations or processes a customer decision. Expired quotations cannot be accepted or rejected. The expiry test simulates old records, runs the procedure twice and verifies a single audit entry. To run a sweep manually in SSMS, execute `EXEC dbo.ExpireQuotations;`.
 
