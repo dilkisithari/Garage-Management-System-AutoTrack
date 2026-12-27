@@ -41,6 +41,9 @@ BEGIN TRY
     SET @Impersonating = 1;
 
     IF HAS_PERMS_BY_NAME(N'dbo.QUOTATION', N'OBJECT', N'SELECT') <> 0
+        OR HAS_PERMS_BY_NAME(N'dbo.QUOTATION_REVISION', N'OBJECT', N'UPDATE') <> 0
+        OR HAS_PERMS_BY_NAME(N'dbo.QUOTATION_REVISION_ITEM', N'OBJECT', N'DELETE') <> 0
+        OR HAS_PERMS_BY_NAME(N'dbo.CaptureQuotationRevision', N'OBJECT', N'EXECUTE') <> 0
         OR HAS_PERMS_BY_NAME(N'dbo.QUOTATION_ITEM', N'OBJECT', N'UPDATE') <> 0
         OR HAS_PERMS_BY_NAME(N'dbo.ApproveQuotationDiscount', N'OBJECT', N'EXECUTE') <> 0
         OR HAS_PERMS_BY_NAME(N'dbo.vw_QuotationMonthlyStats', N'OBJECT', N'SELECT') <> 0
@@ -58,6 +61,12 @@ BEGIN TRY
         @Items, @QuoteId, @RowVer;
     EXEC dbo.SendQuotation @QuoteId;
 
+    IF NOT EXISTS (SELECT 1 FROM dbo.QUOTATION_REVISION WHERE QuotationId = @QuoteId
+                   AND VersionNo = 2 AND SavedBy = N'quotation-test-staff' AND GrandTotal = 175)
+        OR NOT EXISTS (SELECT 1 FROM dbo.QUOTATION_REVISION_ITEM WHERE QuotationId = @QuoteId
+                       AND VersionNo = 1 AND UnitPrice = 100)
+        THROW 51992, 'Staff could not read the saved revision history.', 1;
+
     IF NOT EXISTS (SELECT 1 FROM dbo.vw_QuotationAudit WHERE QuotationId = @QuoteId
                    AND ActorUsername = N'quotation-test-staff' AND OldStatus = N'Draft' AND NewStatus = N'Sent')
         OR NOT EXISTS (SELECT 1 FROM dbo.vw_QuotationAudit WHERE QuotationId = @QuoteId
@@ -70,6 +79,8 @@ BEGIN TRY
     EXECUTE AS USER = N'zz_quote_test_customer';
     SET @Impersonating = 1;
     IF HAS_PERMS_BY_NAME(N'dbo.vw_QuotationSummary', N'OBJECT', N'SELECT') <> 0
+        OR HAS_PERMS_BY_NAME(N'dbo.QUOTATION_REVISION', N'OBJECT', N'SELECT') <> 0
+        OR HAS_PERMS_BY_NAME(N'dbo.QUOTATION_REVISION_ITEM', N'OBJECT', N'SELECT') <> 0
         OR HAS_PERMS_BY_NAME(N'dbo.ApproveQuotationDiscount', N'OBJECT', N'EXECUTE') <> 0
         OR HAS_PERMS_BY_NAME(N'dbo.vw_QuotationAudit', N'OBJECT', N'SELECT') <> 0
         OR HAS_PERMS_BY_NAME(N'dbo.RespondToQuotation', N'OBJECT', N'EXECUTE') <> 0

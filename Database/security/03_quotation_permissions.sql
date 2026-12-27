@@ -8,6 +8,13 @@ DENY INSERT, UPDATE, DELETE ON dbo.QUOTATION_ITEM
     TO role_owner, role_frontdesk, role_mechanic, role_customer;
 
 GRANT SELECT ON dbo.QUOTATION_ITEM TO role_owner, role_frontdesk;
+GRANT SELECT ON dbo.QUOTATION_REVISION TO role_owner, role_frontdesk;
+GRANT SELECT ON dbo.QUOTATION_REVISION_ITEM TO role_owner, role_frontdesk;
+DENY SELECT ON dbo.QUOTATION_REVISION TO role_mechanic, role_customer;
+DENY SELECT ON dbo.QUOTATION_REVISION_ITEM TO role_mechanic, role_customer;
+DENY INSERT, UPDATE, DELETE ON dbo.QUOTATION_REVISION TO role_owner, role_frontdesk, role_mechanic, role_customer;
+DENY INSERT, UPDATE, DELETE ON dbo.QUOTATION_REVISION_ITEM TO role_owner, role_frontdesk, role_mechanic, role_customer;
+DENY EXECUTE ON dbo.CaptureQuotationRevision TO role_owner, role_frontdesk, role_mechanic, role_customer;
 GRANT SELECT ON dbo.vw_QuotationSummary TO role_owner, role_frontdesk;
 GRANT SELECT ON dbo.vw_QuotationAudit TO role_owner, role_frontdesk;
 GRANT SELECT ON dbo.vw_QuotationMonthlyStats TO role_owner;

@@ -46,7 +46,7 @@ In the quotation builder, enter a part code or name and click **Look up part pri
 1. In a private browser window, register a customer at `/Account/Register` and sign in. Open `/Appointments/Book` and book a service with a new vehicle registration. This makes the vehicle available in the quotation builder.
 2. In a separate browser session, sign in as the demo Owner. Open **Operations → Quotations → New Quotation** or visit `/FrontDesk/Quotations`. Select the customer and their vehicle. Enter **Check brakes** as the requested work.
 3. Add **Brake pad**, quantity **2**, unit price **100**. Add **Fit pads**, **1.25** hours at **9.88** per hour. Set a **10%** discount and enable **18% VAT**. The preview should show **LKR 225.51**. Save the draft and compare the displayed total with the preview.
-4. Edit the draft, set the part price to **125**, and save. The total should be **LKR 278.61**. Click **Send to Customer**. The quotation becomes visible in the customer's list.
+4. Edit the draft, set the part price to **125**, and save. The total should be **LKR 278.61**. Open **Revision history** to compare v1 and v2. The changed price and total are highlighted, with a difference of **LKR 53.10**. Return to the quotation and click **Send to Customer**. The quotation becomes visible in the customer's list.
 5. In the customer session, open `/Quotation`. Click **View** and show the read-only estimate and the note about job creation. Click **Accept** and record the job number. Refresh the Owner's details page to show **Accepted**, the same job number and the audit trail.
 6. Send a second quotation and click **Reject** as the customer. Use the staff list's **Rejected** filter to show that the second quotation has no job number.
 
@@ -119,6 +119,9 @@ The rollback query should show **Sent** with a null job number. The workflow tes
 The monthly view groups quotations by their creation month and uses the current status of each quotation. The acceptance rate is accepted divided by accepted plus rejected, expressed as a percentage. Months with no answered quotations return a null rate.
 
 ## 6. What to point out
+
+- **Revision history.** Each successful draft save creates one numbered snapshot. The original quotation and its items are copied into `QUOTATION_REVISION` and `QUOTATION_REVISION_ITEM` by `CaptureQuotationRevision` inside the save transaction. The composite key links each line to its exact version. Existing quotations start with a baseline at deployment. Failed edits, approval and customer decisions do not add versions. The workflow test verifies the two saved prices and totals after a failed edit.
+- **Comparison.** Owner and FrontDesk can select any two saved versions. The API lists them at `GET /api/quotations/{id}/revisions` and returns one snapshot with its lines at `GET /api/quotations/{id}/revisions/{version}`. Customers have access to the issued quotation only.
 
 - **Discount approval.** Save a draft with a 10.01% discount. FrontDesk can see that approval is pending, and Send is disabled. Sign in as Owner, open the draft and click **Approve discount**. The audit shows the Owner and approval time. Edit the draft to see the approval clear, then approve it again before sending. Exactly 10% needs no approval.
 - **API and SQL enforcement.** The Owner calls `POST /api/quotations/{id}/approve-discount` with the current `rowVersion` from the quotation details as a Base64 string in the JSON body. The API takes the approver ID from the login. An unauthorized role gets HTTP 403. A stale approval or an unapproved send returns HTTP 409. The SQL procedure checks the version, and `trg_QuotationDiscountApproval` validates the active Owner and blocks direct unapproved changes to Sent or Accepted.

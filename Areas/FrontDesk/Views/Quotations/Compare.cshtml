@@ -1,0 +1,98 @@
+@using AutoTrack.Models.Quotation
+@model QuotationComparison
+@{
+    var left = Model.Left;
+    var right = Model.Right;
+    ViewData["Title"] = $"Revision history · {left.QuoteNo}";
+    string Amount(decimal value) => $"LKR {value:N2}";
+    string LineText(QuotationLine? line) => line == null
+        ? "—"
+        : $"{line.ItemType} · {line.Description} · {line.Quantity:0.##} × {Amount(line.UnitPrice)} = {Amount(line.LineTotal)}";
+
+    var fields = new (string Label, string? Left, string? Right)[]
+    {
+        ("Customer", left.CustomerName, right.CustomerName),
+        ("Email", left.CustomerEmail, right.CustomerEmail),
+        ("Phone", left.CustomerPhone, right.CustomerPhone),
+        ("Vehicle", left.VehicleNo, right.VehicleNo),
+        ("Model", left.VehicleModel, right.VehicleModel),
+        ("Mileage (km)", left.Mileage?.ToString("N0"), right.Mileage?.ToString("N0")),
+        ("Requested work", left.CustomerRequest, right.CustomerRequest),
+        ("Notes", left.Notes, right.Notes),
+        ("Parts subtotal", Amount(left.PartsSubtotal), Amount(right.PartsSubtotal)),
+        ("Labour subtotal", Amount(left.LabourSubtotal), Amount(right.LabourSubtotal)),
+        ("Subtotal", Amount(left.NetSubtotal), Amount(right.NetSubtotal)),
+        ("Discount", $"{left.DiscountPercent:0.##}% · {Amount(left.DiscountAmount)}", $"{right.DiscountPercent:0.##}% · {Amount(right.DiscountAmount)}"),
+        ("VAT", left.IncludeVat ? Amount(left.VatAmount) : "Off", right.IncludeVat ? Amount(right.VatAmount) : "Off"),
+        ("Grand total", Amount(left.GrandTotal), Amount(right.GrandTotal))
+    };
+}
+
+<a asp-action="Details" asp-route-id="@left.QuotationId" class="btn btn-link text-secondary p-0 mb-2">
+    <i class="bi bi-arrow-left"></i> Back to quotation
+</a>
+<h1 class="dt-h1 mb-4">@left.QuoteNo revision history</h1>
+
+@if (Model.Versions.Count == 1)
+{
+    <p class="alert alert-info">Only version 1 is available. Save an edit to compare versions.</p>
+}
+else
+{
+    <form method="get" asp-action="Compare" asp-route-id="@left.QuotationId" class="row g-3 align-items-end mb-4">
+        @foreach (var side in new[] { "from", "to" })
+        {
+            var selected = side == "from" ? left.VersionNo : right.VersionNo;
+            <div class="col-md-5">
+                <label for="@side" class="form-label">@(side == "from" ? "First version" : "Second version")</label>
+                <select id="@side" name="@side" class="form-select">
+                    @foreach (var version in Model.Versions)
+                    {
+                        <option value="@version.VersionNo" selected="@(version.VersionNo == selected)">
+                            v@(version.VersionNo) · @version.SavedAt.ToString("yyyy-MM-dd HH:mm") UTC · @Amount(version.GrandTotal)
+                        </option>
+                    }
+                </select>
+            </div>
+        }
+        <div class="col-md-2"><button type="submit" class="btn btn-primary">Compare</button></div>
+    </form>
+    <p>Grand total change from v@(left.VersionNo) to v@(right.VersionNo) <strong>@Amount(right.GrandTotal - left.GrandTotal)</strong></p>
+}
+
+<div class="dt-card table-responsive">
+    <table class="table dt-table align-middle mb-0">
+        <thead>
+            <tr>
+                <th scope="col">Details</th>
+                @foreach (var version in new[] { left, right })
+                {
+                    <th scope="col" style="width:40%">
+                        v@(version.VersionNo)
+                        <div class="small fw-normal">@version.SavedBy · @version.SavedAt.ToString("yyyy-MM-dd HH:mm:ss") UTC</div>
+                    </th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var field in fields)
+            {
+                <tr class="@(field.Left != field.Right ? "table-warning" : "")">
+                    <th scope="row">@field.Label</th>
+                    <td>@(field.Left ?? "—")</td>
+                    <td>@(field.Right ?? "—")</td>
+                </tr>
+            }
+            @foreach (var number in left.Items.Select(i => i.LineNumber).Union(right.Items.Select(i => i.LineNumber)).Order())
+            {
+                var first = left.Items.FirstOrDefault(i => i.LineNumber == number);
+                var second = right.Items.FirstOrDefault(i => i.LineNumber == number);
+                <tr class="@(first != second ? "table-warning" : "")">
+                    <th scope="row">Line @number</th>
+                    <td>@LineText(first)</td>
+                    <td>@LineText(second)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

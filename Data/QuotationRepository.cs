@@ -67,6 +67,33 @@ public sealed class QuotationRepository(AutoTrackDbContext db)
         return quote;
     }
 
+    public async Task<List<QuotationRevisionSummary>> RevisionsAsync(int id)
+    {
+        var rows = await connection.QueryAsync<QuotationRevisionSummary>("""
+            SELECT VersionNo, SavedAt, SavedBy, GrandTotal
+            FROM dbo.QUOTATION_REVISION WHERE QuotationId = @Id ORDER BY VersionNo DESC;
+            """, new { Id = id });
+        return rows.AsList();
+    }
+
+    public async Task<QuotationRevision?> RevisionAsync(int id, int version)
+    {
+        using var results = await connection.QueryMultipleAsync("""
+            SELECT r.*, q.QuoteNo
+            FROM dbo.QUOTATION_REVISION AS r
+            INNER JOIN dbo.QUOTATION AS q ON q.Id = r.QuotationId
+            WHERE r.QuotationId = @Id AND r.VersionNo = @Version;
+
+            SELECT LineNumber, ItemType, Description, Quantity, UnitPrice, LineTotal
+            FROM dbo.QUOTATION_REVISION_ITEM
+            WHERE QuotationId = @Id AND VersionNo = @Version ORDER BY LineNumber;
+            """, new { Id = id, Version = version });
+        var revision = await results.ReadSingleOrDefaultAsync<QuotationRevision>();
+        if (revision != null)
+            revision.Items = (await results.ReadAsync<QuotationLine>()).AsList();
+        return revision;
+    }
+
     public async Task<List<QuotationCustomer>> CustomersAsync()
     {
         var rows = await connection.QueryAsync<QuotationCustomer>("""

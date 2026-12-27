@@ -32,6 +32,22 @@ public class QuotationController(AutoTrackDbContext db) : ControllerBase
         return quote == null ? NotFound() : Ok(quote);
     }
 
+    [HttpGet("{id:int}/revisions")]
+    [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
+    public async Task<ActionResult<List<QuotationRevisionSummary>>> Revisions(int id)
+    {
+        var versions = await service.RevisionsAsync(id);
+        return versions.Count == 0 ? NotFound() : Ok(versions);
+    }
+
+    [HttpGet("{id:int}/revisions/{version:int}")]
+    [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
+    public async Task<ActionResult<QuotationRevision>> Revision(int id, int version)
+    {
+        var revision = await service.RevisionAsync(id, version);
+        return revision == null ? NotFound() : Ok(revision);
+    }
+
     [HttpGet("customers")]
     [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
     public async Task<ActionResult<List<QuotationCustomer>>> Customers() =>

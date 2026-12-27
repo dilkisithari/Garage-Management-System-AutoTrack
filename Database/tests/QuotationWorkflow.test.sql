@@ -46,6 +46,24 @@ BEGIN CATCH
     IF ERROR_NUMBER() <> 51003 THROW;
 END CATCH;
 
+-- A duplicate part fails after the header has been updated and the old lines deleted.
+DECLARE @CurrentVersion binary(8) = (SELECT RowVer FROM dbo.QUOTATION WHERE Id = @QuoteId);
+INSERT @Items VALUES (3, N'Part', N'Brake pad', 1, 110);
+BEGIN TRY
+    EXEC dbo.SaveQuotation @CustomerId, @VehicleId, N'Invalid edit', NULL, NULL, @ExpiryDate,
+        10, 1, @Items, @QuoteId, @CurrentVersion;
+    THROW 51990, 'An edit with a duplicate part was accepted.', 1;
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() NOT IN (2601, 2627) THROW;
+END CATCH;
+DELETE FROM @Items WHERE LineNumber = 3;
+
+IF NOT EXISTS (SELECT 1 FROM dbo.QUOTATION WHERE Id = @QuoteId AND RowVer = @CurrentVersion
+               AND CustomerRequest = N'Fit new brake pads' AND GrandTotal = 278.61)
+    OR (SELECT COUNT(*) FROM dbo.QUOTATION_ITEM WHERE QuotationId = @QuoteId) <> 2
+    THROW 51990, 'The failed edit changed the live quotation.', 1;
+
 EXEC dbo.SendQuotation @QuoteId;
 BEGIN TRY
     EXEC dbo.RespondToQuotation @QuoteId, N'another customer', 1;
@@ -82,6 +100,19 @@ INSERT @Result EXEC dbo.RespondToQuotation @QuoteId, @CustomerId, 1;
 IF NOT EXISTS (SELECT 1 FROM @Result WHERE JobCardId = @JobId)
     OR (SELECT COUNT(*) FROM dbo.JOB_CARD WHERE CustomerId = @CustomerId) <> 1
     THROW 51990, 'A retry did not return the original job card.', 1;
+
+IF (SELECT COUNT(*) FROM dbo.QUOTATION_REVISION WHERE QuotationId = @QuoteId) <> 2
+    OR NOT EXISTS (SELECT 1 FROM dbo.QUOTATION_REVISION WHERE QuotationId = @QuoteId
+                   AND VersionNo = 1 AND CustomerRequest = N'Check brakes' AND GrandTotal = 225.51)
+    OR NOT EXISTS (SELECT 1 FROM dbo.QUOTATION_REVISION WHERE QuotationId = @QuoteId
+                   AND VersionNo = 2 AND CustomerRequest = N'Fit new brake pads' AND GrandTotal = 278.61)
+    OR NOT EXISTS (SELECT 1 FROM dbo.QUOTATION_REVISION_ITEM WHERE QuotationId = @QuoteId
+                   AND VersionNo = 1 AND ItemType = N'Part' AND UnitPrice = 100)
+    OR NOT EXISTS (SELECT 1 FROM dbo.QUOTATION_REVISION_ITEM WHERE QuotationId = @QuoteId
+                   AND VersionNo = 2 AND ItemType = N'Part' AND UnitPrice = 125)
+    OR (SELECT COUNT(*) FROM dbo.QUOTATION_REVISION_ITEM WHERE QuotationId = @QuoteId AND ItemType = N'Labour') <> 2
+    THROW 51990, 'Revisions must preserve both successful saves and exclude failed edits and status changes.', 1;
+PRINT 'PASS: revision headers, original lines, failed edits and status changes.';
 
 DELETE FROM @Saved;
 INSERT @Saved EXEC dbo.SaveQuotation @CustomerId, @VehicleId, N'Declined job', NULL, NULL, @ExpiryDate, 0, 0, @Items;
