@@ -15,7 +15,8 @@
     </div>
 </div>
 
-<form id="jobcard-form" method="post" asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@(isNew ? null : Model.Id.ToString())" novalidate>
+<form id="jobcard-form" method="post" asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@(isNew ? null : Model.Id.ToString())" novalidate
+      data-prices-url="@Url.Action("Prices", "Quotation", new { area = "" })">
     <input type="hidden" asp-for="Id" />
     <input type="hidden" asp-for="JobNo" />
 
@@ -163,4 +164,5 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/jobcard-form.js" asp-append-version="true"></script>
+    <script src="~/js/price-lookup.js" asp-append-version="true"></script>
 }

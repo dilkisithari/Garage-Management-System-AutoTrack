@@ -3,6 +3,7 @@ using System.Security.Claims;
 using AutoTrack.Auth;
 using AutoTrack.Data;
 using AutoTrack.Models;
+using AutoTrack.Models.Parts;
 using AutoTrack.Models.Quotation;
 
 namespace AutoTrack.Services;
@@ -18,6 +19,15 @@ public sealed class QuotationService(AutoTrackDbContext db)
         repository.GetAsync(id, CustomerScope(user));
 
     public Task<List<QuotationCustomer>> CustomersAsync() => repository.CustomersAsync();
+
+    public List<QuotationPartPrice> Prices(string? search)
+    {
+        var term = search?.Trim() ?? "";
+        return MockPartData.All()
+            .Where(part => part.IsActive && part.MatchesCodeOrName(term))
+            .Select(part => new QuotationPartPrice(part.Id, part.Code, part.Name, part.Price, part.LabourRate))
+            .ToList();
+    }
 
     public Task<List<QuotationVehicle>> VehiclesAsync(string customerId) =>
         repository.VehiclesAsync(customerId);

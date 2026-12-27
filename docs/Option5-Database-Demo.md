@@ -20,7 +20,9 @@ Wait for the app to listen on `https://localhost:7020`. The startup runner insta
 1. Open the Postman desktop app. Choose **Import** and select [Option5-Quotations.postman_collection.json](../Tests/Option5-Quotations.postman_collection.json).
 2. Open **AutoTrack | Option 5 quotations** and select **Variables**. Set the local value of `ownerPassword` to the demo password. The defaults are `owner@example.test` and `https://localhost:7020`. If you started the demo on a different local port, update `baseUrl` without a trailing slash. Save the local values.
 3. Select **Run collection**. Keep all four folders selected in order, set **Iterations** to **1**, and keep cookies enabled. Run the collection. The sign-ins and security tokens are handled automatically.
-4. Open the results and expand **Accept and create a job card** and **Repeat Accept and check the same job card**. Both requests should return the same job number and ID. A complete run executes **39 requests and 66 checks**.
+4. Open the results and expand **Accept and create a job card** and **Repeat Accept and check the same job card**. Both requests should return the same job number and ID. A complete run executes **43 requests and 70 checks**.
+
+Owner and Front Desk can call `GET /api/quotations/prices?search=filter` to find active parts by code or name. Omit `search` to list all active parts. Each result includes `id`, `code`, `name`, `unitPrice` and the hourly `labourRate` in LKR. The rate is `null` until entered in the parts form. The collection checks the initial inventory, so restart the app before running it after a parts edit.
 
 The collection generates unique test accounts for Front Desk and two customers. Customer One books a service to register a vehicle. Front Desk creates two estimates for that vehicle. Customer Two tries to access the first estimate. Customer One accepts the first and rejects the second. Finally, the Owner checks the job card and the audit history.
 
@@ -38,6 +40,8 @@ The collection generates unique test accounts for Front Desk and two customers. 
 The expected 400, 403, 404 and 409 responses count as passes. If the first login fails, check the demo password and the running app URL. Run the whole collection again after correcting the setup. Each run creates fresh demo records.
 
 ## 3. Show the screens
+
+In the quotation builder, enter a part code or name and click **Look up part price**. Leave the name blank to browse active parts. For labour, enter the service description and click **Look up hourly rate** to choose a part with a configured rate. You can still enter either amount manually.
 
 1. In a private browser window, register a customer at `/Account/Register` and sign in. Open `/Appointments/Book` and book a service with a new vehicle registration. This makes the vehicle available in the quotation builder.
 2. In a separate browser session, sign in as the demo Owner. Open **Operations → Quotations → New Quotation** or visit `/FrontDesk/Quotations`. Select the customer and their vehicle. Enter **Check brakes** as the requested work.

@@ -13,6 +13,7 @@ public class PartRecord
     public int ReorderLevel { get; set; }
     public decimal UnitCost { get; set; }
     public decimal Price { get; set; }
+    public decimal? LabourRate { get; set; }
     public string Supplier { get; set; } = "";
     public string SupplierPhone { get; set; } = "";
     public bool IsActive { get; set; } = true;
@@ -21,6 +22,10 @@ public class PartRecord
     public bool IsOutOfStock => Stock <= 0;
     public decimal MarginPercent => UnitCost <= 0 ? 0 : Math.Round((Price - UnitCost) / UnitCost * 100m, 1);
     public decimal StockValue => Stock * UnitCost;
+
+    public bool MatchesCodeOrName(string term) =>
+        Code.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+        Name.Contains(term, StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>View model for the Add / Edit part form.</summary>
@@ -62,6 +67,10 @@ public class PartFormViewModel
     [Range(0.01, 10000000, ErrorMessage = "Price must be between LKR 0.01 and LKR 10,000,000.")]
     [Display(Name = "Selling price (LKR)")]
     public decimal? Price { get; set; }
+
+    [Range(0, 10000000, ErrorMessage = "Labour rate must be between LKR 0 and LKR 10,000,000 per hour.")]
+    [Display(Name = "Hourly labour rate (LKR)")]
+    public decimal? LabourRate { get; set; }
 
     [Required(ErrorMessage = "Please select a supplier.")]
     [Display(Name = "Supplier")]

@@ -116,6 +116,7 @@ public static class MockPartData
     {
         Id = p.Id, Code = p.Code, Name = p.Name, Category = p.Category, Stock = p.Stock,
         ReorderLevel = p.ReorderLevel, UnitCost = p.UnitCost, Price = p.Price,
+        LabourRate = p.LabourRate,
         Supplier = p.Supplier, SupplierPhone = p.SupplierPhone, IsActive = p.IsActive
     };
 

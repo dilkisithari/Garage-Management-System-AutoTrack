@@ -5,7 +5,8 @@
 }
 <tr class="jc-row">
     <td>
-        <input type="text" class="form-control form-control-sm" name="Parts[@(i)].PartName" value="@Model.PartName" maxlength="100" placeholder="Part name" />
+        <input type="text" class="form-control form-control-sm js-description" name="Parts[@(i)].PartName" value="@Model.PartName" maxlength="120" placeholder="Part name or code" />
+        <partial name="_PriceLookup" model="true" />
     </td>
     <td style="width:6rem">
         <input type="number" class="form-control form-control-sm text-end js-qty" name="Parts[@(i)].Quantity" value="@Model.Quantity" min="1" step="1" />

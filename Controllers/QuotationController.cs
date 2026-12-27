@@ -37,6 +37,13 @@ public class QuotationController(AutoTrackDbContext db) : ControllerBase
     public async Task<ActionResult<List<QuotationCustomer>>> Customers() =>
         Ok(await service.CustomersAsync());
 
+    /// <summary>Current selling prices and optional hourly labour rates in LKR, searchable by part code or name.</summary>
+    [HttpGet("prices")]
+    [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public ActionResult<List<QuotationPartPrice>> Prices([FromQuery, StringLength(120)] string? search) =>
+        Ok(service.Prices(search));
+
     [HttpGet("customers/{customerId}/vehicles")]
     [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
     public async Task<ActionResult<List<QuotationVehicle>>> Vehicles(string customerId) =>

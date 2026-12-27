@@ -17,7 +17,8 @@
     </div>
 </div>
 
-<form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@id" method="post" id="quotation-form">
+<form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@id" method="post" id="quotation-form"
+      data-prices-url="@Url.Action("Prices", "Quotation", new { area = "" })">
     <div asp-validation-summary="All" class="text-danger mb-3" role="alert"></div>
     @if (!isNew)
     {
@@ -93,7 +94,8 @@
                                     <tr class="quote-row">
                                         <td>
                                             <input type="hidden" asp-for="Items[i].ItemType" />
-                                            <input asp-for="Items[i].Description" class="form-control" required maxlength="@(part ? 120 : 200)" />
+                                            <input asp-for="Items[i].Description" class="form-control js-description" required maxlength="@(part ? 120 : 200)" />
+                                            <partial name="_PriceLookup" model="part" />
                                         </td>
                                         <td><input asp-for="Items[i].Quantity" type="number" class="form-control js-quantity" min="@(part ? "1" : "0.01")" step="@(part ? "1" : "0.01")" required /></td>
                                         <td><input asp-for="Items[i].UnitPrice" type="number" class="form-control js-price" min="0" step="0.01" required /></td>
@@ -182,10 +184,12 @@
         <tr class="quote-row">
             <td>
                 <input type="hidden" name="Items[0].ItemType" value="@type" />
-                <input name="Items[0].Description" class="form-control" required maxlength="@(part ? 120 : 200)" />
+                <input name="Items[0].Description" class="form-control js-description" required maxlength="@(part ? 120 : 200)"
+                       placeholder="@(part ? "Part name or code" : "Service description")" />
+                <partial name="_PriceLookup" model="part" />
             </td>
             <td><input name="Items[0].Quantity" type="number" class="form-control js-quantity" min="@(part ? "1" : "0.01")" step="@(part ? "1" : "0.01")" value="1" required /></td>
-            <td><input name="Items[0].UnitPrice" type="number" class="form-control js-price" step="0.01" min="0" value="@(part ? 0 : 2500)" required /></td>
+            <td><input name="Items[0].UnitPrice" type="number" class="form-control js-price" step="0.01" min="0" required /></td>
             <td><span class="js-line-total text-white"></span></td>
             <td><button type="button" class="btn btn-outline-danger btn-sm" data-remove-row aria-label="Remove @type"><i class="bi bi-trash"></i></button></td>
         </tr>
@@ -194,4 +198,5 @@
 
 @section Scripts {
     <script src="~/js/quotation-form.js" asp-append-version="true"></script>
+    <script src="~/js/price-lookup.js" asp-append-version="true"></script>
 }
