@@ -14,7 +14,6 @@ public sealed class QuotationSaveRequest
     public int? Mileage { get; init; }
     [StringLength(500)]
     public string? Notes { get; init; }
-    public DateTime ExpiryDate { get; init; } = DateTime.UtcNow.Date.AddDays(14);
     [Range(0, 100)]
     public decimal DiscountPercent { get; init; }
     public bool IncludeVat { get; init; }

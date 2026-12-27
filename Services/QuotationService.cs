@@ -38,8 +38,6 @@ public sealed class QuotationService(AutoTrackDbContext db)
             throw new ValidationException("Supply the current rowVersion when editing a draft.");
         if (request.DiscountPercent != decimal.Round(request.DiscountPercent, 2))
             throw new ValidationException("Use up to two decimal places for the discount.");
-        if (request.ExpiryDate.Date < DateTime.UtcNow.Date)
-            throw new ValidationException("The expiry date must be today or later.");
         if (request.Items.Any(item => item == null))
             throw new ValidationException("Each quotation item must contain a part or labour line.");
 

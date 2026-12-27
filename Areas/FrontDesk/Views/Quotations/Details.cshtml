@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = $"Quotation {Model.QuoteNo}";
     var customer = User.IsInRole("Customer");
-    var expired = Model.ExpiryDate.Date < DateTime.UtcNow.Date;
+    var expired = Model.Status == "Expired" || Model.ExpiresAt <= DateTime.UtcNow;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4 d-print-none">
@@ -34,20 +34,20 @@
     {
         <span class="ms-2">Add at least one item before sending.</span>
     }
-    @if (expired && Model.Status is "Draft" or "Sent")
+    @if (expired && Model.Status is "Draft" or "Sent" or "Expired")
     {
         <span class="ms-2 text-warning">This quotation has expired.</span>
     }
-    @if (Model.Status == "Sent" && !customer)
+    @if (Model.Status == "Sent" && !expired && !customer)
     {
         <a class="ms-2" asp-action="Respond" asp-route-id="@Model.Id">Customer review link</a>
     }
-    @if (customer && Model.Status == "Sent")
+    @if (customer && Model.Status == "Sent" && !expired)
     {
         <p class="mt-2">Accepting this quotation creates a job card for the work listed below.</p>
         <div class="d-flex gap-2">
             <form asp-action="Accept" asp-route-id="@Model.Id" method="post">
-                <button type="submit" class="btn btn-success" disabled="@expired">Accept</button>
+                <button type="submit" class="btn btn-success">Accept</button>
             </form>
             <form asp-action="Reject" asp-route-id="@Model.Id" method="post">
                 <button type="submit" class="btn btn-outline-danger">Reject</button>
@@ -69,7 +69,7 @@
             <h3 class="text-white mb-1">QUOTATION</h3>
             <div class="fs-5 text-danger fw-bold">@Model.QuoteNo</div>
             <div class="text-secondary small">Date: @Model.DateCreated.ToString("yyyy-MM-dd")</div>
-            <div class="text-secondary small">Valid Until: @Model.ExpiryDate.ToString("yyyy-MM-dd")</div>
+            <div class="text-secondary small">Valid Until: @Model.ExpiresAt.ToString("yyyy-MM-dd HH:mm:ss") UTC</div>
         </div>
     </div>
 

@@ -6,7 +6,7 @@
     var customer = User.IsInRole("Customer");
     var listAction = customer ? "CustomerIndex" : "Index";
     var viewAction = customer ? "Respond" : "Details";
-    var statuses = customer ? new[] { "Sent", "Accepted", "Rejected" } : new[] { "Draft", "Sent", "Accepted", "Rejected" };
+    var statuses = customer ? new[] { "Sent", "Accepted", "Rejected", "Expired" } : new[] { "Draft", "Sent", "Accepted", "Rejected", "Expired" };
 }
 
 <div class="dt-page-head">
@@ -86,7 +86,7 @@
                         <td>
                             <span class="badge @(q.Status switch {
                                 "Accepted" => "bg-success", "Rejected" => "bg-danger",
-                                "Sent" => "bg-primary", _ => "bg-secondary"
+                                "Sent" => "bg-primary", "Expired" => "bg-warning text-dark", _ => "bg-secondary"
                             })">@q.Status</span>
                             @if (q.ConvertedJobCardNo != null)
                             {

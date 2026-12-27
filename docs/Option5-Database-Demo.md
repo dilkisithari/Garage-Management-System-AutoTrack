@@ -52,12 +52,13 @@ In the quotation builder, enter a part code or name and click **Look up part pri
 
 ## 4. Run the SQL tests
 
-In a second Command Prompt, run the three test scripts from the repository root.
+In a second Command Prompt, run the four test scripts from the repository root.
 
 ```bat
 sqlcmd -S "(localdb)\MSSQLLocalDB" -E -d AutoTrack_QuotationTest_Demo -I -b -i Database/tests/QuotationSchema.test.sql
 sqlcmd -S "(localdb)\MSSQLLocalDB" -E -d AutoTrack_QuotationTest_Demo -I -b -i Database/tests/QuotationWorkflow.test.sql
 sqlcmd -S "(localdb)\MSSQLLocalDB" -E -d AutoTrack_QuotationTest_Demo -I -b -i Database/tests/QuotationReporting.test.sql
+sqlcmd -S "(localdb)\MSSQLLocalDB" -E -d AutoTrack_QuotationTest_Demo -I -b -i Database/tests/QuotationExpiry.test.sql
 ```
 
 The workflow test leaves example rows that you can query. Its failure case throws during the part copy, after the job header insert. The quotation stays **Sent** and the new job disappears when the transaction rolls back. The reporting test rolls back its own fixtures after checking the trigger, views, and SQL role permissions.
@@ -106,7 +107,7 @@ WHERE CustomerRequest = N'Rollback job'
 ORDER BY Id DESC;
 
 -- Show the CTE, conditional aggregation, and acceptance rate.
-SELECT MonthStart, QuotationCount, DraftCount, SentCount, AcceptedCount,
+SELECT MonthStart, QuotationCount, DraftCount, SentCount, ExpiredCount, AcceptedCount,
        RejectedCount, QuotedValue, AcceptedValue, AcceptanceRatePercent
 FROM dbo.vw_QuotationMonthlyStats
 ORDER BY MonthStart DESC;
@@ -117,6 +118,8 @@ The rollback query should show **Sent** with a null job number. The workflow tes
 The monthly view groups quotations by their creation month and uses the current status of each quotation. The acceptance rate is accepted divided by accepted plus rejected, expressed as a percentage. Months with no answered quotations return a null rate.
 
 ## 6. What to point out
+
+- **Expiry.** New quotations expire exactly 14 days after creation in UTC. Edits keep the original deadline. The procedure `dbo.ExpireQuotations` marks overdue Sent quotations as Expired at startup and when the application loads quotations or processes a customer decision. Expired quotations cannot be accepted or rejected. The expiry test simulates old records, runs the procedure twice and verifies a single audit entry. To run a sweep manually in SSMS, execute `EXEC dbo.ExpireQuotations;`.
 
 - **Integrity.** The tables use primary and foreign keys, unique indexes, and checks. SQL Server generates the quote number with a sequence and tracks stale edits with `rowversion`.
 - **Transactions.** `SaveQuotation` calculates the totals from item lines. `RespondToQuotation` and `ConvertQuotationToJobCard` commit the acceptance and job-card copy together. A lock on the quotation serializes concurrent responses.

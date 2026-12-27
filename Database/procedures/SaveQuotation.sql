@@ -4,7 +4,7 @@ CREATE OR ALTER PROCEDURE dbo.SaveQuotation
     @CustomerRequest nvarchar(500),
     @Mileage int,
     @Notes nvarchar(500),
-    @ExpiryDate date,
+    @ExpiryDate date = NULL, -- Compatibility with existing callers. SQL sets the deadline.
     @DiscountPercent decimal(5,2),
     @IncludeVat bit,
     @Items dbo.QuotationItemInput READONLY,
@@ -44,9 +44,6 @@ BEGIN
         )
             THROW 51004, 'Select a vehicle belonging to an active customer.', 1;
 
-        IF @ExpiryDate < CONVERT(date, SYSUTCDATETIME())
-            THROW 51005, 'The expiry date must be today or later.', 1;
-
         DECLARE @PartsSubtotal decimal(18,2), @LabourSubtotal decimal(18,2);
         SELECT @PartsSubtotal = COALESCE(SUM(CASE WHEN ItemType = N'Part'
                    THEN ROUND(Quantity * UnitPrice, 2) ELSE 0 END), 0),
@@ -61,15 +58,17 @@ BEGIN
 
         IF @QuotationId IS NULL
         BEGIN
+            DECLARE @CreatedAt datetime2 = SYSUTCDATETIME();
+            SET @ExpiryDate = CONVERT(date, DATEADD(day, 14, @CreatedAt));
             DECLARE @Number int = NEXT VALUE FOR dbo.seq_QuotationNo;
             DECLARE @QuoteNo nvarchar(30) = N'QT-' + CASE WHEN @Number < 100000
                 THEN RIGHT(N'00000' + CONVERT(nvarchar(10), @Number), 5)
                 ELSE CONVERT(nvarchar(10), @Number) END;
 
             INSERT dbo.QUOTATION
-                (QuoteNo, CustomerId, VehicleId, CustomerRequest, Mileage, Notes, ExpiryDate, DiscountPercent,
+                (QuoteNo, CustomerId, VehicleId, CustomerRequest, Mileage, Notes, CreatedAt, ExpiryDate, DiscountPercent,
                  IncludeVat, PartsSubtotal, LabourSubtotal, DiscountAmount, VatAmount)
-            VALUES (@QuoteNo, @CustomerId, @VehicleId, TRIM(@CustomerRequest), @Mileage, @Notes, @ExpiryDate,
+            VALUES (@QuoteNo, @CustomerId, @VehicleId, TRIM(@CustomerRequest), @Mileage, @Notes, @CreatedAt, @ExpiryDate,
                     @DiscountPercent, @IncludeVat, @PartsSubtotal, @LabourSubtotal, @Discount, @Vat);
             SET @QuotationId = CONVERT(int, SCOPE_IDENTITY());
         END
@@ -77,7 +76,7 @@ BEGIN
         BEGIN
             UPDATE dbo.QUOTATION
             SET CustomerId = @CustomerId, VehicleId = @VehicleId, CustomerRequest = TRIM(@CustomerRequest),
-                Mileage = @Mileage, Notes = @Notes, ExpiryDate = @ExpiryDate, DiscountPercent = @DiscountPercent,
+                Mileage = @Mileage, Notes = @Notes, DiscountPercent = @DiscountPercent,
                 IncludeVat = @IncludeVat, PartsSubtotal = @PartsSubtotal, LabourSubtotal = @LabourSubtotal,
                 DiscountAmount = @Discount, VatAmount = @Vat
             WHERE Id = @QuotationId;

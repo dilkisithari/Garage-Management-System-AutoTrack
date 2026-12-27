@@ -165,8 +165,7 @@
             <div class="dt-card p-4">
                 <h5 class="text-white mb-3">Validity & Terms</h5>
                 <div class="mb-3">
-                    <label asp-for="ExpiryDate" class="form-label text-secondary"></label>
-                    <input asp-for="ExpiryDate" class="form-control" type="date" required min="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                    <p class="text-secondary mb-0">Valid for 14 days from creation. Editing a draft keeps its original deadline.</p>
                 </div>
                 <div class="mb-0">
                     <label asp-for="Notes" class="form-label text-secondary"></label>
