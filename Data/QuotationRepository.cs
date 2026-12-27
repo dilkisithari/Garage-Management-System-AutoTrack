@@ -14,15 +14,20 @@ public sealed class QuotationRepository(AutoTrackDbContext db)
     private const string Summary = """
         SELECT Id, QuoteNo, CustomerId, CustomerName, CustomerEmail, CustomerPhone,
                VehicleId, VehicleNo, VehicleModel, CustomerRequest, Mileage, Notes,
-               Status, CreatedAt AS DateCreated, ExpiryDate, DiscountPercent, IncludeVat, PartsSubtotal,
+               Status, CreatedAt AS DateCreated, ExpiryDate, ExpiresAt, DiscountPercent, IncludeVat, PartsSubtotal,
                LabourSubtotal, NetSubtotal, DiscountAmount, VatAmount, GrandTotal,
                RowVer AS RowVersion, ConvertedJobCardId, ConvertedJobCardNo
         FROM dbo.vw_QuotationSummary
         WHERE (@CustomerId IS NULL OR (CustomerId = @CustomerId AND Status <> N'Draft'))
         """;
 
+    private Task ExpireAsync(string? customerId, int? id = null) =>
+        connection.ExecuteAsync("dbo.ExpireQuotations", new { CustomerId = customerId, QuotationId = id },
+            commandType: CommandType.StoredProcedure);
+
     public async Task<List<QuotationViewModel>> ListAsync(QuotationSearch filter, string? customerId)
     {
+        await ExpireAsync(customerId);
         var rows = await connection.QueryAsync<QuotationViewModel>(Summary + """
 
             AND (@Status IS NULL OR Status = @Status)
@@ -35,6 +40,7 @@ public sealed class QuotationRepository(AutoTrackDbContext db)
 
     public async Task<QuotationDetail?> GetAsync(int id, string? customerId)
     {
+        await ExpireAsync(customerId, id);
         // Keep the header and its lines consistent while a staff member edits a draft.
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead);
         var tx = transaction.GetDbTransaction();
@@ -107,7 +113,6 @@ public sealed class QuotationRepository(AutoTrackDbContext db)
             CustomerRequest = request.CustomerRequest.Trim(),
             request.Mileage,
             request.Notes,
-            ExpiryDate = request.ExpiryDate.Date,
             request.DiscountPercent,
             request.IncludeVat,
             Items = items.AsTableValuedParameter("dbo.QuotationItemInput")

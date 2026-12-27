@@ -101,6 +101,14 @@
                         </div>
                         <span asp-validation-for="Price" class="text-danger small"></span>
                     </div>
+                    <div class="col-md-6">
+                        <label asp-for="LabourRate" class="form-label">Hourly labour rate (optional)</label>
+                        <div class="input-group">
+                            <span class="input-group-text">LKR</span>
+                            <input asp-for="LabourRate" type="number" min="0" step="0.01" class="form-control" />
+                        </div>
+                        <span asp-validation-for="LabourRate" class="text-danger small"></span>
+                    </div>
                 </div>
                 <p class="text-secondary-dt small mt-3 mb-0">Margin: <strong id="marginText" class="text-white">-</strong></p>
             </section>

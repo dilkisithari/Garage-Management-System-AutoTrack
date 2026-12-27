@@ -5,7 +5,8 @@
 }
 <tr class="jc-row">
     <td>
-        <input type="text" class="form-control form-control-sm" name="Labour[@(i)].Description" value="@Model.Description" maxlength="150" placeholder="e.g. Brake service" />
+        <input type="text" class="form-control form-control-sm js-description" name="Labour[@(i)].Description" value="@Model.Description" maxlength="150" placeholder="e.g. Brake service" />
+        <partial name="_PriceLookup" model="false" />
     </td>
     <td style="width:6rem">
         <input type="number" class="form-control form-control-sm text-end js-qty" name="Labour[@(i)].Hours" value="@Model.Hours.ToString("0.##", inv)" min="0" step="0.25" />

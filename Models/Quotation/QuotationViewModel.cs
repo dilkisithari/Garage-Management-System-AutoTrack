@@ -51,7 +51,8 @@ public class QuotationViewModel
     [DataType(DataType.Date)]
     [DisplayFormat(DataFormatString = "{0:yyyy-MM-dd}", ApplyFormatInEditMode = true)]
     [Display(Name = "Valid Until (Expiry)")]
-    public DateTime ExpiryDate { get; set; } = DateTime.Today.AddDays(14);
+    public DateTime ExpiryDate { get; set; }
+    public DateTime ExpiresAt { get; set; }
 
     [StringLength(500)]
     public string? Notes { get; set; }

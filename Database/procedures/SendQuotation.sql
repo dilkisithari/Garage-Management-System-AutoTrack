@@ -10,13 +10,13 @@ BEGIN
         IF @OwnTransaction = 1 BEGIN TRANSACTION;
 
         -- Lock the draft before checking its items, in the same order as SaveQuotation.
-        DECLARE @Status nvarchar(8), @ExpiryDate date;
-        SELECT @Status = Status, @ExpiryDate = ExpiryDate
+        DECLARE @Status nvarchar(8), @ExpiresAt datetime2;
+        SELECT @Status = Status, @ExpiresAt = ExpiresAt
         FROM dbo.QUOTATION WITH (UPDLOCK, HOLDLOCK)
         WHERE Id = @QuotationId;
 
         IF @Status IS NULL THROW 51001, 'Quotation was not found.', 1;
-        IF @Status <> N'Draft' OR @ExpiryDate < CONVERT(date, SYSUTCDATETIME())
+        IF @Status <> N'Draft' OR @ExpiresAt <= SYSUTCDATETIME()
             OR NOT EXISTS (SELECT 1 FROM dbo.QUOTATION_ITEM WHERE QuotationId = @QuotationId)
             THROW 51002, 'Only unexpired drafts with at least one item can be sent.', 1;
 

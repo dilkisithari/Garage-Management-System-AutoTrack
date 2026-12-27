@@ -49,7 +49,6 @@ public class QuotationsController(AutoTrackDbContext db) : Controller
             CustomerRequest = quote.CustomerRequest,
             Mileage = quote.Mileage,
             Notes = quote.Notes,
-            ExpiryDate = quote.ExpiryDate,
             DiscountPercent = quote.DiscountPercent,
             IncludeVat = quote.IncludeVat,
             RowVersion = quote.RowVersion,

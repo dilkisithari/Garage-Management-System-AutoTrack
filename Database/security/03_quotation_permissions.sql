@@ -13,6 +13,7 @@ GRANT SELECT ON dbo.vw_QuotationAudit TO role_owner, role_frontdesk;
 GRANT SELECT ON dbo.vw_QuotationMonthlyStats TO role_owner;
 GRANT EXECUTE ON dbo.SaveQuotation TO role_owner, role_frontdesk;
 GRANT EXECUTE ON dbo.SendQuotation TO role_owner, role_frontdesk;
+GRANT EXECUTE ON dbo.ExpireQuotations TO role_owner, role_frontdesk;
 GRANT EXECUTE, REFERENCES ON TYPE::dbo.QuotationItemInput TO role_owner, role_frontdesk;
 
 DENY SELECT ON dbo.QUOTATION_ITEM TO role_mechanic, role_customer;
@@ -21,6 +22,7 @@ DENY SELECT ON dbo.vw_QuotationAudit TO role_mechanic, role_customer;
 DENY SELECT ON dbo.vw_QuotationMonthlyStats TO role_frontdesk, role_mechanic, role_customer;
 DENY EXECUTE ON dbo.SaveQuotation TO role_mechanic, role_customer;
 DENY EXECUTE ON dbo.SendQuotation TO role_mechanic, role_customer;
+DENY EXECUTE ON dbo.ExpireQuotations TO role_mechanic, role_customer;
 DENY EXECUTE ON dbo.RespondToQuotation TO role_owner, role_frontdesk, role_mechanic, role_customer;
 DENY EXECUTE ON dbo.ConvertQuotationToJobCard TO role_owner, role_frontdesk, role_mechanic, role_customer;
 GO

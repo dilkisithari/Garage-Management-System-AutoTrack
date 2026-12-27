@@ -27,7 +27,7 @@ BEGIN
         CONSTRAINT FK_QUOTATION_Customer FOREIGN KEY (CustomerId) REFERENCES dbo.USER_ACCOUNT (Id),
         CONSTRAINT FK_QUOTATION_Vehicle FOREIGN KEY (VehicleId) REFERENCES dbo.CUSTOMER_VEHICLE (Id),
         CONSTRAINT FK_QUOTATION_JobCard FOREIGN KEY (ConvertedJobCardId) REFERENCES dbo.JOB_CARD (Id),
-        CONSTRAINT CK_QUOTATION_Status CHECK (Status IN (N'Draft', N'Sent', N'Accepted', N'Rejected')),
+        CONSTRAINT CK_QUOTATION_Status CHECK (Status IN (N'Draft', N'Sent', N'Accepted', N'Rejected', N'Expired')),
         CONSTRAINT CK_QUOTATION_Conversion CHECK (ConvertedJobCardId IS NULL OR Status = N'Accepted'),
         CONSTRAINT CK_QUOTATION_Request CHECK (LEN(TRIM(CustomerRequest)) > 0),
         CONSTRAINT CK_QUOTATION_Mileage CHECK (Mileage IS NULL OR Mileage >= 0),
@@ -49,4 +49,25 @@ BEGIN
     CREATE INDEX IX_QUOTATION_Customer_CreatedAt ON dbo.QUOTATION (CustomerId, CreatedAt DESC);
     CREATE INDEX IX_QUOTATION_Status_CreatedAt ON dbo.QUOTATION (Status, CreatedAt DESC);
 END
+GO
+
+-- Upgrade installations created before Expired was a valid status.
+IF EXISTS (SELECT 1 FROM sys.check_constraints
+           WHERE parent_object_id = OBJECT_ID(N'dbo.QUOTATION')
+             AND name = N'CK_QUOTATION_Status' AND definition NOT LIKE N'%Expired%')
+BEGIN
+    BEGIN TRANSACTION;
+    ALTER TABLE dbo.QUOTATION DROP CONSTRAINT CK_QUOTATION_Status;
+    ALTER TABLE dbo.QUOTATION WITH CHECK ADD CONSTRAINT CK_QUOTATION_Status
+        CHECK (Status IN (N'Draft', N'Sent', N'Accepted', N'Rejected', N'Expired'));
+    COMMIT TRANSACTION;
+END
+GO
+
+-- Preserve earlier deadlines promised by the old date picker. New quotes use exactly 14 days.
+IF COL_LENGTH(N'dbo.QUOTATION', N'ExpiresAt') IS NULL
+    ALTER TABLE dbo.QUOTATION ADD ExpiresAt AS
+        (CASE WHEN ExpiryDate < CONVERT(date, DATEADD(day, 14, CreatedAt))
+              THEN DATEADD(day, 1, CONVERT(datetime2, ExpiryDate))
+              ELSE DATEADD(day, 14, CreatedAt) END) PERSISTED;
 GO

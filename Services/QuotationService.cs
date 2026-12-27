@@ -3,6 +3,7 @@ using System.Security.Claims;
 using AutoTrack.Auth;
 using AutoTrack.Data;
 using AutoTrack.Models;
+using AutoTrack.Models.Parts;
 using AutoTrack.Models.Quotation;
 
 namespace AutoTrack.Services;
@@ -19,6 +20,15 @@ public sealed class QuotationService(AutoTrackDbContext db)
 
     public Task<List<QuotationCustomer>> CustomersAsync() => repository.CustomersAsync();
 
+    public List<QuotationPartPrice> Prices(string? search)
+    {
+        var term = search?.Trim() ?? "";
+        return MockPartData.All()
+            .Where(part => part.IsActive && part.MatchesCodeOrName(term))
+            .Select(part => new QuotationPartPrice(part.Id, part.Code, part.Name, part.Price, part.LabourRate))
+            .ToList();
+    }
+
     public Task<List<QuotationVehicle>> VehiclesAsync(string customerId) =>
         repository.VehiclesAsync(customerId);
 
@@ -28,8 +38,6 @@ public sealed class QuotationService(AutoTrackDbContext db)
             throw new ValidationException("Supply the current rowVersion when editing a draft.");
         if (request.DiscountPercent != decimal.Round(request.DiscountPercent, 2))
             throw new ValidationException("Use up to two decimal places for the discount.");
-        if (request.ExpiryDate.Date < DateTime.UtcNow.Date)
-            throw new ValidationException("The expiry date must be today or later.");
         if (request.Items.Any(item => item == null))
             throw new ValidationException("Each quotation item must contain a part or labour line.");
 

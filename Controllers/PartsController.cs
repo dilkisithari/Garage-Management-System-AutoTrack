@@ -21,8 +21,7 @@ public class PartsController : Controller
         {
             var term = search.Trim();
             query = query.Where(p =>
-                p.Code.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                p.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                p.MatchesCodeOrName(term) ||
                 p.Supplier.Contains(term, StringComparison.OrdinalIgnoreCase));
         }
 
@@ -99,6 +98,7 @@ public class PartsController : Controller
             ReorderLevel = part.ReorderLevel,
             UnitCost = part.UnitCost,
             Price = part.Price,
+            LabourRate = part.LabourRate,
             Supplier = part.Supplier,
             IsActive = part.IsActive
         }));
@@ -207,6 +207,7 @@ public class PartsController : Controller
         ReorderLevel = m.ReorderLevel ?? 0,
         UnitCost = Math.Round(m.UnitCost ?? 0, 2),
         Price = Math.Round(m.Price ?? 0, 2),
+        LabourRate = m.LabourRate is decimal rate ? Math.Round(rate, 2) : null,
         Supplier = m.Supplier,
         IsActive = m.IsActive
     };

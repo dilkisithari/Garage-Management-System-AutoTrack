@@ -1,0 +1,5 @@
+@model bool
+<button type="button" class="btn btn-link btn-sm p-0" data-lookup-price="@(Model ? "part" : "labour")">
+    @(Model ? "Look up part price" : "Look up hourly rate")
+</button>
+<small class="d-block text-secondary" role="status"></small>

@@ -20,7 +20,9 @@ Wait for the app to listen on `https://localhost:7020`. The startup runner insta
 1. Open the Postman desktop app. Choose **Import** and select [Option5-Quotations.postman_collection.json](../Tests/Option5-Quotations.postman_collection.json).
 2. Open **AutoTrack | Option 5 quotations** and select **Variables**. Set the local value of `ownerPassword` to the demo password. The defaults are `owner@example.test` and `https://localhost:7020`. If you started the demo on a different local port, update `baseUrl` without a trailing slash. Save the local values.
 3. Select **Run collection**. Keep all four folders selected in order, set **Iterations** to **1**, and keep cookies enabled. Run the collection. The sign-ins and security tokens are handled automatically.
-4. Open the results and expand **Accept and create a job card** and **Repeat Accept and check the same job card**. Both requests should return the same job number and ID. A complete run executes **39 requests and 66 checks**.
+4. Open the results and expand **Accept and create a job card** and **Repeat Accept and check the same job card**. Both requests should return the same job number and ID. A complete run executes **43 requests and 70 checks**.
+
+Owner and Front Desk can call `GET /api/quotations/prices?search=filter` to find active parts by code or name. Omit `search` to list all active parts. Each result includes `id`, `code`, `name`, `unitPrice` and the hourly `labourRate` in LKR. The rate is `null` until entered in the parts form. The collection checks the initial inventory, so restart the app before running it after a parts edit.
 
 The collection generates unique test accounts for Front Desk and two customers. Customer One books a service to register a vehicle. Front Desk creates two estimates for that vehicle. Customer Two tries to access the first estimate. Customer One accepts the first and rejects the second. Finally, the Owner checks the job card and the audit history.
 
@@ -39,6 +41,8 @@ The expected 400, 403, 404 and 409 responses count as passes. If the first login
 
 ## 3. Show the screens
 
+In the quotation builder, enter a part code or name and click **Look up part price**. Leave the name blank to browse active parts. For labour, enter the service description and click **Look up hourly rate** to choose a part with a configured rate. You can still enter either amount manually.
+
 1. In a private browser window, register a customer at `/Account/Register` and sign in. Open `/Appointments/Book` and book a service with a new vehicle registration. This makes the vehicle available in the quotation builder.
 2. In a separate browser session, sign in as the demo Owner. Open **Operations → Quotations → New Quotation** or visit `/FrontDesk/Quotations`. Select the customer and their vehicle. Enter **Check brakes** as the requested work.
 3. Add **Brake pad**, quantity **2**, unit price **100**. Add **Fit pads**, **1.25** hours at **9.88** per hour. Set a **10%** discount and enable **18% VAT**. The preview should show **LKR 225.51**. Save the draft and compare the displayed total with the preview.
@@ -48,12 +52,13 @@ The expected 400, 403, 404 and 409 responses count as passes. If the first login
 
 ## 4. Run the SQL tests
 
-In a second Command Prompt, run the three test scripts from the repository root.
+In a second Command Prompt, run the four test scripts from the repository root.
 
 ```bat
 sqlcmd -S "(localdb)\MSSQLLocalDB" -E -d AutoTrack_QuotationTest_Demo -I -b -i Database/tests/QuotationSchema.test.sql
 sqlcmd -S "(localdb)\MSSQLLocalDB" -E -d AutoTrack_QuotationTest_Demo -I -b -i Database/tests/QuotationWorkflow.test.sql
 sqlcmd -S "(localdb)\MSSQLLocalDB" -E -d AutoTrack_QuotationTest_Demo -I -b -i Database/tests/QuotationReporting.test.sql
+sqlcmd -S "(localdb)\MSSQLLocalDB" -E -d AutoTrack_QuotationTest_Demo -I -b -i Database/tests/QuotationExpiry.test.sql
 ```
 
 The workflow test leaves example rows that you can query. Its failure case throws during the part copy, after the job header insert. The quotation stays **Sent** and the new job disappears when the transaction rolls back. The reporting test rolls back its own fixtures after checking the trigger, views, and SQL role permissions.
@@ -102,7 +107,7 @@ WHERE CustomerRequest = N'Rollback job'
 ORDER BY Id DESC;
 
 -- Show the CTE, conditional aggregation, and acceptance rate.
-SELECT MonthStart, QuotationCount, DraftCount, SentCount, AcceptedCount,
+SELECT MonthStart, QuotationCount, DraftCount, SentCount, ExpiredCount, AcceptedCount,
        RejectedCount, QuotedValue, AcceptedValue, AcceptanceRatePercent
 FROM dbo.vw_QuotationMonthlyStats
 ORDER BY MonthStart DESC;
@@ -113,6 +118,8 @@ The rollback query should show **Sent** with a null job number. The workflow tes
 The monthly view groups quotations by their creation month and uses the current status of each quotation. The acceptance rate is accepted divided by accepted plus rejected, expressed as a percentage. Months with no answered quotations return a null rate.
 
 ## 6. What to point out
+
+- **Expiry.** New quotations expire exactly 14 days after creation in UTC. Edits keep the original deadline. The procedure `dbo.ExpireQuotations` marks overdue Sent quotations as Expired at startup and when the application loads quotations or processes a customer decision. Expired quotations cannot be accepted or rejected. The expiry test simulates old records, runs the procedure twice and verifies a single audit entry. To run a sweep manually in SSMS, execute `EXEC dbo.ExpireQuotations;`.
 
 - **Integrity.** The tables use primary and foreign keys, unique indexes, and checks. SQL Server generates the quote number with a sequence and tracks stale edits with `rowversion`.
 - **Transactions.** `SaveQuotation` calculates the totals from item lines. `RespondToQuotation` and `ConvertQuotationToJobCard` commit the acceptance and job-card copy together. A lock on the quotation serializes concurrent responses.

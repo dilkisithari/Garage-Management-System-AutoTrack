@@ -545,6 +545,77 @@
           ]
         },
         {
+          "name": "Look up a part by code",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/quotations/prices?search=%20oil-5w30%20",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Current selling price and missing hourly rate\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const parts = pm.response.json();",
+                  "    pm.expect(parts).to.have.lengthOf(1);",
+                  "    pm.expect(parts[0].code).to.equal(\"OIL-5W30\");",
+                  "    pm.expect(parts[0].unitPrice).to.equal(12500);",
+                  "    pm.expect(parts[0].labourRate).to.equal(null);",
+                  "    pm.expect(parts[0]).not.to.have.property(\"unitCost\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Find parts by name",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/quotations/prices?search=filter",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Name matches include both filters\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().map(part => part.code)).to.eql([\"AIR-FLT2\", \"OIL-FLT1\"]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Look up an unknown part",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/quotations/prices?search=missing-part",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"No matches return an empty list\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Find the active customer",
           "request": {
             "method": "GET",
@@ -1008,6 +1079,27 @@
                   "    });",
                   "    pm.variables.set(\"csrf\", token);",
                   "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Block customer access to prices",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/quotations/prices",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Customers cannot look up inventory prices\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
                 ]
               }
             }

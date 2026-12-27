@@ -8,12 +8,15 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    -- Persist expiry before the decision transaction so a rejected request cannot undo it.
+    EXEC dbo.ExpireQuotations @QuotationId = @QuotationId, @CustomerId = @CustomerId;
+
     DECLARE @OwnTransaction bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     BEGIN TRY
         IF @OwnTransaction = 1 BEGIN TRANSACTION;
 
-        DECLARE @Status nvarchar(8), @ExpiryDate date, @JobCardId int, @JobNo nvarchar(30);
-        SELECT @Status = Status, @ExpiryDate = ExpiryDate
+        DECLARE @Status nvarchar(8), @ExpiresAt datetime2, @JobCardId int, @JobNo nvarchar(30);
+        SELECT @Status = Status, @ExpiresAt = ExpiresAt
         FROM dbo.QUOTATION WITH (UPDLOCK, HOLDLOCK)
         WHERE Id = @QuotationId AND CustomerId = @CustomerId AND Status <> N'Draft';
 
@@ -23,9 +26,9 @@ BEGIN
         DECLARE @Decision nvarchar(8) = CASE WHEN @Accept = 1 THEN N'Accepted' ELSE N'Rejected' END;
         IF @Status <> @Decision
         BEGIN
-            IF @Status <> N'Sent' THROW 51002, 'This quotation has already been answered.', 1;
-            IF @Accept = 1 AND @ExpiryDate < CONVERT(date, SYSUTCDATETIME())
+            IF @Status = N'Expired' OR (@Status = N'Sent' AND @ExpiresAt <= SYSUTCDATETIME())
                 THROW 51002, 'This quotation has expired.', 1;
+            IF @Status <> N'Sent' THROW 51002, 'This quotation has already been answered.', 1;
 
             UPDATE dbo.QUOTATION SET Status = @Decision WHERE Id = @QuotationId;
         END;
