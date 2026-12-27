@@ -77,6 +77,7 @@ BEGIN
             UPDATE dbo.QUOTATION
             SET CustomerId = @CustomerId, VehicleId = @VehicleId, CustomerRequest = TRIM(@CustomerRequest),
                 Mileage = @Mileage, Notes = @Notes, DiscountPercent = @DiscountPercent,
+                DiscountApprovedById = NULL, DiscountApprovedAt = NULL,
                 IncludeVat = @IncludeVat, PartsSubtotal = @PartsSubtotal, LabourSubtotal = @LabourSubtotal,
                 DiscountAmount = @Discount, VatAmount = @Vat
             WHERE Id = @QuotationId;

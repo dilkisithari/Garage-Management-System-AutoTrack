@@ -72,6 +72,23 @@ public class QuotationsController(AutoTrackDbContext db) : Controller
     public Task<IActionResult> Edit(int id, QuotationSaveRequest request) => SaveAsync(id, request);
 
     [HttpPost]
+    [AuthorizeRoles(AppRoles.Owner)]
+    public async Task<IActionResult> ApproveDiscount(int id, QuotationDiscountApprovalRequest request)
+    {
+        if (!ModelState.IsValid) return BadRequest();
+        try
+        {
+            await service.ApproveDiscountAsync(id, User, request);
+            TempData["Success"] = "Discount approved.";
+        }
+        catch (SqlException error) when (error.Number == 51001) { return NotFound(); }
+        catch (SqlException error) when (error.Number == 51006) { return Forbid(); }
+        catch (SqlException error) when (error.Number is 51002 or 51003) { TempData["Error"] = error.Message; }
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
     [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
     public async Task<IActionResult> SendToCustomer(int id)
     {

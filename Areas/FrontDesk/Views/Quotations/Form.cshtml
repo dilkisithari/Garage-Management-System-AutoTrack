@@ -129,6 +129,7 @@
 
                 <div class="py-3 border-bottom border-secondary">
                     <label asp-for="DiscountPercent" class="form-label text-secondary small"></label>
+                    <p class="small text-secondary">Discounts above 10% require Owner approval before sending. Editing clears approval.</p>
                     <div class="input-group">
                         <input asp-for="DiscountPercent" type="number" min="0" max="100" step="0.01" class="form-control" id="input-discount" />
                         <span class="input-group-text bg-dark border-secondary text-secondary">%</span>

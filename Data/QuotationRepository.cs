@@ -14,7 +14,8 @@ public sealed class QuotationRepository(AutoTrackDbContext db)
     private const string Summary = """
         SELECT Id, QuoteNo, CustomerId, CustomerName, CustomerEmail, CustomerPhone,
                VehicleId, VehicleNo, VehicleModel, CustomerRequest, Mileage, Notes,
-               Status, CreatedAt AS DateCreated, ExpiryDate, ExpiresAt, DiscountPercent, IncludeVat, PartsSubtotal,
+               Status, CreatedAt AS DateCreated, ExpiryDate, ExpiresAt, DiscountPercent, DiscountApprovedAt,
+               IncludeVat, PartsSubtotal,
                LabourSubtotal, NetSubtotal, DiscountAmount, VatAmount, GrandTotal,
                RowVer AS RowVersion, ConvertedJobCardId, ConvertedJobCardNo
         FROM dbo.vw_QuotationSummary
@@ -57,7 +58,7 @@ public sealed class QuotationRepository(AutoTrackDbContext db)
         {
             quote.Audit = (await connection.QueryAsync<QuotationAuditEntry>("""
                 SELECT OccurredAt, ActorUsername, Action, OldStatus, NewStatus, OldGrandTotal,
-                       NewGrandTotal, OldJobCardId, NewJobCardId
+                       NewGrandTotal, OldDiscountApprovedAt, NewDiscountApprovedAt, OldJobCardId, NewJobCardId
                 FROM dbo.vw_QuotationAudit WHERE QuotationId = @Id ORDER BY AuditId DESC;
                 """, new { Id = id }, tx)).AsList();
         }
@@ -118,6 +119,11 @@ public sealed class QuotationRepository(AutoTrackDbContext db)
             Items = items.AsTableValuedParameter("dbo.QuotationItemInput")
         }, commandType: CommandType.StoredProcedure);
     }
+
+    public Task ApproveDiscountAsync(int id, string ownerId, byte[] rowVersion) =>
+        connection.ExecuteAsync("dbo.ApproveQuotationDiscount",
+            new { QuotationId = id, OwnerId = ownerId, ExpectedRowVer = rowVersion },
+            commandType: CommandType.StoredProcedure);
 
     public Task SendAsync(int id) =>
         connection.ExecuteAsync("dbo.SendQuotation", new { QuotationId = id },

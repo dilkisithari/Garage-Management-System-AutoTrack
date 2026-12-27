@@ -18,7 +18,7 @@
         {
             <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Edit</a>
             <form asp-action="SendToCustomer" asp-route-id="@Model.Id" method="post">
-                <button type="submit" class="btn btn-primary" disabled="@(expired || Model.Items.Count == 0)">Send to Customer</button>
+                <button type="submit" class="btn btn-primary" disabled="@(expired || Model.Items.Count == 0 || Model.NeedsDiscountApproval)">Send to Customer</button>
             </form>
         }
     </div>
@@ -26,6 +26,21 @@
 
 <div class="dt-card p-3 mb-4 d-print-none">
     <strong>@Model.Status</strong>
+    @if (!customer && Model.NeedsDiscountApproval && !expired && Model.Status is "Draft" or "Sent")
+    {
+        <span class="ms-2 text-warning">The @Model.DiscountPercent% discount requires Owner approval.</span>
+        @if (User.IsInRole("Owner"))
+        {
+            <form asp-action="ApproveDiscount" asp-route-id="@Model.Id" method="post" class="d-inline ms-2">
+                <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
+                <button type="submit" class="btn btn-success">Approve discount</button>
+            </form>
+        }
+    }
+    else if (!customer && Model.DiscountApprovedAt.HasValue)
+    {
+        <span class="ms-2">Discount approved @Model.DiscountApprovedAt.Value.ToString("yyyy-MM-dd HH:mm") UTC</span>
+    }
     @if (Model.ConvertedJobCardNo != null)
     {
         <span class="ms-2">Job card @Model.ConvertedJobCardNo</span>
@@ -46,9 +61,16 @@
     {
         <p class="mt-2">Accepting this quotation creates a job card for the work listed below.</p>
         <div class="d-flex gap-2">
-            <form asp-action="Accept" asp-route-id="@Model.Id" method="post">
-                <button type="submit" class="btn btn-success">Accept</button>
-            </form>
+            @if (Model.NeedsDiscountApproval)
+            {
+                <span class="text-warning">Awaiting Owner approval of the discount.</span>
+            }
+            else
+            {
+                <form asp-action="Accept" asp-route-id="@Model.Id" method="post">
+                    <button type="submit" class="btn btn-success">Accept</button>
+                </form>
+            }
             <form asp-action="Reject" asp-route-id="@Model.Id" method="post">
                 <button type="submit" class="btn btn-outline-danger">Reject</button>
             </form>
@@ -210,7 +232,20 @@
                         <tr>
                             <td>@log.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
                             <td>@log.ActorUsername</td>
-                            <td>@log.Action</td>
+                            <td>
+                                @if (log.OldDiscountApprovedAt == null && log.NewDiscountApprovedAt != null)
+                                {
+                                    <span>Discount approved</span>
+                                }
+                                else if (log.OldDiscountApprovedAt != null && log.NewDiscountApprovedAt == null)
+                                {
+                                    <span>Approval cleared</span>
+                                }
+                                else
+                                {
+                                    @log.Action
+                                }
+                            </td>
                             <td>
                                 @if (log.OldStatus != null && log.OldStatus != log.NewStatus)
                                 {

@@ -13,10 +13,12 @@ BEGIN
            SYSUTCDATETIME(),
            CASE WHEN previous.Id IS NOT NULL THEN
                (SELECT previous.Id, previous.QuoteNo, previous.Status, previous.GrandTotal,
+                       previous.DiscountPercent, previous.DiscountApprovedAt, previous.DiscountApprovedById,
                        previous.ConvertedJobCardId
                 FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER)
            END,
            (SELECT currentQuote.Id, currentQuote.QuoteNo, currentQuote.Status, currentQuote.GrandTotal,
+                   currentQuote.DiscountPercent, currentQuote.DiscountApprovedAt, currentQuote.DiscountApprovedById,
                    currentQuote.ConvertedJobCardId
             FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER)
     FROM inserted AS currentQuote
@@ -24,6 +26,8 @@ BEGIN
     WHERE previous.Id IS NULL
         OR previous.Status <> currentQuote.Status
         OR previous.GrandTotal <> currentQuote.GrandTotal
+        OR previous.DiscountPercent <> currentQuote.DiscountPercent
+        OR ISNULL(previous.DiscountApprovedById, N'') <> ISNULL(currentQuote.DiscountApprovedById, N'')
         OR ISNULL(previous.ConvertedJobCardId, 0) <> ISNULL(currentQuote.ConvertedJobCardId, 0);
 END;
 GO
