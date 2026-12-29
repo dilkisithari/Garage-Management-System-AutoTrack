@@ -20,7 +20,7 @@ Wait for the app to listen on `https://localhost:7020`. The startup runner insta
 1. Open the Postman desktop app. Choose **Import** and select [Option5-Quotations.postman_collection.json](../Tests/Option5-Quotations.postman_collection.json).
 2. Open **AutoTrack | Option 5 quotations** and select **Variables**. Set the local value of `ownerPassword` to the demo password. The defaults are `owner@example.test` and `https://localhost:7020`. If you started the demo on a different local port, update `baseUrl` without a trailing slash. Save the local values.
 3. Select **Run collection**. Keep all four folders selected in order, set **Iterations** to **1**, and keep cookies enabled. Run the collection. The sign-ins and security tokens are handled automatically.
-4. Open the results and expand **Accept and create a job card** and **Repeat Accept and check the same job card**. Both requests should return the same job number and ID. A complete run executes **43 requests and 70 checks**.
+4. Open the results and expand **Accept and create a job card** and **Repeat Accept and check the same job card**. Both requests should return the same job number and ID. A complete run executes **46 requests and 74 checks**.
 
 Owner and Front Desk can call `GET /api/quotations/prices?search=filter` to find active parts by code or name. Omit `search` to list all active parts. Each result includes `id`, `code`, `name`, `unitPrice` and the hourly `labourRate` in LKR. The rate is `null` until entered in the parts form. The collection checks the initial inventory, so restart the app before running it after a parts edit.
 
@@ -46,7 +46,7 @@ In the quotation builder, enter a part code or name and click **Look up part pri
 1. In a private browser window, register a customer at `/Account/Register` and sign in. Open `/Appointments/Book` and book a service with a new vehicle registration. This makes the vehicle available in the quotation builder.
 2. In a separate browser session, sign in as the demo Owner. Open **Operations → Quotations → New Quotation** or visit `/FrontDesk/Quotations`. Select the customer and their vehicle. Enter **Check brakes** as the requested work.
 3. Add **Brake pad**, quantity **2**, unit price **100**. Add **Fit pads**, **1.25** hours at **9.88** per hour. Set a **10%** discount and enable **18% VAT**. The preview should show **LKR 225.51**. Save the draft and compare the displayed total with the preview.
-4. Edit the draft, set the part price to **125**, and save. The total should be **LKR 278.61**. Click **Send to Customer**. The quotation becomes visible in the customer's list.
+4. Edit the draft, set the part price to **125**, and save. The total should be **LKR 278.61**. Open **Revision history** to compare v1 and v2. The changed price and total are highlighted, with a difference of **LKR 53.10**. Return to the quotation and click **Send to Customer**. The quotation becomes visible in the customer's list.
 5. In the customer session, open `/Quotation`. Click **View** and show the read-only estimate and the note about job creation. Click **Accept** and record the job number. Refresh the Owner's details page to show **Accepted**, the same job number and the audit trail.
 6. Send a second quotation and click **Reject** as the customer. Use the staff list's **Rejected** filter to show that the second quotation has no job number.
 
@@ -116,9 +116,29 @@ ORDER BY MonthStart DESC;
 
 The rollback query should show **Sent** with a null job number. The workflow test also checks that the customer has no extra job card after the failure.
 
-The monthly view groups quotations by their creation month and uses the current status of each quotation. The acceptance rate is accepted divided by accepted plus rejected, expressed as a percentage. Months with no answered quotations return a null rate.
+### Monthly report for the Option 10 dashboard
+
+With an Owner session, call `GET /api/quotations/reports/monthly` for the last 12 months including the current UTC month. Use `?year=2026` for January through December of a specific year. The API returns 12 rows in chronological order. A year outside 1–9999 returns HTTP 400. A signed-out caller receives 401 and other roles receive 403.
+
+The dashboard can use `month` as the chart label. For example, a month with one accepted and one rejected quotation could look like this.
+
+```json
+{
+  "month": "2026-12",
+  "quotationCount": 2,
+  "acceptedCount": 1,
+  "rejectedCount": 1,
+  "totalQuotedValue": 504.12,
+  "acceptanceRatePercent": 50.00
+}
+```
+
+The SQL view groups quotations by UTC creation month and uses their current status. The total quoted value in LKR sums the current grand totals of all quotations, including drafts, sent, expired and rejected quotations. Each quotation contributes once, regardless of its revision count. The acceptance rate is 100 × accepted ÷ (accepted + rejected), rounded to two decimal places. Months with no answers return a null rate. Empty months have zero counts and value.
 
 ## 6. What to point out
+
+- **Revision history.** Each successful draft save creates one numbered snapshot. The original quotation and its items are copied into `QUOTATION_REVISION` and `QUOTATION_REVISION_ITEM` by `CaptureQuotationRevision` inside the save transaction. The composite key links each line to its exact version. Existing quotations start with a baseline at deployment. Failed edits, approval and customer decisions do not add versions. The workflow test verifies the two saved prices and totals after a failed edit.
+- **Comparison.** Owner and FrontDesk can select any two saved versions. The API lists them at `GET /api/quotations/{id}/revisions` and returns one snapshot with its lines at `GET /api/quotations/{id}/revisions/{version}`. Customers have access to the issued quotation only.
 
 - **Discount approval.** Save a draft with a 10.01% discount. FrontDesk can see that approval is pending, and Send is disabled. Sign in as Owner, open the draft and click **Approve discount**. The audit shows the Owner and approval time. Edit the draft to see the approval clear, then approve it again before sending. Exactly 10% needs no approval.
 - **API and SQL enforcement.** The Owner calls `POST /api/quotations/{id}/approve-discount` with the current `rowVersion` from the quotation details as a Base64 string in the JSON body. The API takes the approver ID from the login. An unauthorized role gets HTTP 403. A stale approval or an unapproved send returns HTTP 409. The SQL procedure checks the version, and `trg_QuotationDiscountApproval` validates the active Owner and blocks direct unapproved changes to Sent or Accepted.

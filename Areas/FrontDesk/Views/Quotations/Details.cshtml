@@ -14,6 +14,10 @@
     <div class="d-flex gap-2 flex-wrap">
         <button type="button" class="btn btn-outline-dt" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print / Save PDF</button>
 
+        @if (!customer)
+        {
+            <a asp-action="Compare" asp-route-id="@Model.Id" class="btn btn-outline-dt">Revision history</a>
+        }
         @if (!customer && Model.Status == "Draft")
         {
             <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Edit</a>

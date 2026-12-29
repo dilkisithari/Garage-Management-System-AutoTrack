@@ -89,6 +89,8 @@ BEGIN
         SELECT @QuotationId, LineNumber, ItemType, TRIM(Description), Quantity, UnitPrice
         FROM @Items;
 
+        EXEC dbo.CaptureQuotationRevision @QuotationId = @QuotationId;
+
         IF @OwnTransaction = 1 COMMIT TRANSACTION;
         SELECT @QuotationId AS Id;
     END TRY

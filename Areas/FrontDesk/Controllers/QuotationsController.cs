@@ -26,6 +26,15 @@ public class QuotationsController(AutoTrackDbContext db) : Controller
     [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
     public Task<IActionResult> Details(int id) => DetailsAsync(id);
 
+    [HttpGet]
+    [AuthorizeRoles(AppRoles.Owner, AppRoles.FrontDesk)]
+    public async Task<IActionResult> Compare(int id, int? from, int? to)
+    {
+        if (!ModelState.IsValid) return BadRequest();
+        var comparison = await service.CompareAsync(id, from, to);
+        return comparison == null ? NotFound() : View(comparison);
+    }
+
     [HttpGet("/Quotation/Respond/{id:int}")]
     [AuthorizeRoles(AppRoles.Customer)]
     public Task<IActionResult> Respond(int id) => DetailsAsync(id);
